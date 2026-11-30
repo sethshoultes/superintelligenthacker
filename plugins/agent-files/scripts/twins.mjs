@@ -3,8 +3,7 @@
 // as the HTML, nothing added. A noindex page, or one whose canonical is another site's, gets none. With --llms-full the
 // twins are also joined into dist/llms-full.txt. A page with no <main> fails the run, unless --skip-no-main, which
 // leaves that page without a twin and names it (site-kit#193: a site's standalone game pages are whole documents).
-// Generalised from smartwebutah.com's markdown-twins.mjs (and
-// memberpress.ai's markdownTwins.mjs) so no site keeps its own copy.
+// Generalised from two sites' own markdown-twins scripts so no site keeps its own copy.
 //
 //   node plugins/agent-files/scripts/twins.mjs dist --origin https://example.com [--llms-full "Example: every page"] [--skip-no-main]
 //
