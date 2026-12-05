@@ -209,7 +209,9 @@ def jsonld(record, page, brand_rec, origin, logo, body_html, family=None):
         if related:   # site-kit#428: the family's other sites, as the home page's related links
             blocks.append({"@context": "https://schema.org", "@type": "WebPage", "@id": f"{origin}/#webpage", "url": f"{origin}/",
                            "isPartOf": {"@id": f"{origin}/#website"}, "relatedLink": related})
-    qa = re.findall(r"<summary>(.*?)</summary><p>(.*?)</p>", body_html, re.S)
+    # site-kit#734: only a section classed faq holds questions; a fold of reference (faq@1 with "reference") never enters
+    faqs = "".join(re.findall(r'<section\b[^>]*\bclass="[^"]*\bfaq\b[^"]*"[^>]*>(.*?)</section>', body_html, re.S))
+    qa = re.findall(r"<summary>(.*?)</summary><p>(.*?)</p>", faqs, re.S)
     if qa:
         blocks.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": _text(q), "acceptedAnswer": {"@type": "Answer", "text": _text(a)}} for q, a in qa]})

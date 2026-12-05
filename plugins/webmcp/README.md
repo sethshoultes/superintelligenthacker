@@ -54,6 +54,14 @@ reads (on a Jekyll site, `_data/agents.json`), so a site keeps one agent config.
 
 With no block, or a block with no tools, the step writes nothing.
 
+## A site with no built HTML
+
+`scripts/webmcp.mjs` exports the inline step on its own, `inlineTools(source, tools)`: the text of `page/webmcp.js` and the
+tools in, the script with the tools inlined out. It reads and writes nothing. A site whose pages are not static HTML (a
+Next app on Vercel, garagedoorscience#1014) vendors the plugin, checks its block with `problems(block, origin)`, and
+serves `inlineTools(<its vendored page/webmcp.js>, block.tools)` from its own route, then loads that route with one
+`<script type="module">` tag. The script is the same one an HTML site gets (site-kit#683).
+
 ## Turning it on in a site
 
 1. From the site's repo root, run `<kit>/scripts/plugin-sync.sh webmcp <tag>`.

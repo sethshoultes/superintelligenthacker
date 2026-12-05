@@ -186,6 +186,8 @@ def section(sec, blocks, run=()):
     """One section's block markup. `run` is the card run's ends this section is (sk-card-open, sk-card-close)."""
     spec = blocks[sec["block"].partition("@")[0]]
     kind = spec["name"] if sec.get("id") else None
+    if spec["name"] == "faq" and sec["props"].get("reference") is True and kind:
+        kind = "fold"   # site-kit#734: folded reference, not questions: no "faq" class (faq-last) and no FAQPage
     tree = spec["tree"]
     for prop, ps in spec["props"].items():   # site-kit#243: a set choice or flag is one more class on the section, and only a set one
         v = sec["props"].get(prop)

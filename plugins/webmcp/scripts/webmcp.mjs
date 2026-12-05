@@ -93,13 +93,19 @@ export async function dead(url, fetcher = fetch) {
   }
 }
 
-// The page script with the tools inlined: only what registerTool and the fetch need.
-export function pageScript(tools) {
-  const source = readFileSync(PAGE_SCRIPT, "utf8");
+// The inline step on its own (site-kit#683): page/webmcp.js's text and the tools in, the script with the tools inlined
+// out, keeping only what registerTool and the fetch need. Pure: it reads and writes nothing, so a site with no built HTML
+// (a Next app, garagedoorscience#1014) serves the same script from its own route. Check the block with problems() first.
+export function inlineTools(source, tools) {
   if (source.split(SLOT).length !== 2) throw new Error(`page/webmcp.js must hold "${SLOT}" exactly once`);
   const list = tools.map(({ name, description, inputSchema, annotations, endpoint }) => ({ name, description, inputSchema, annotations, endpoint }));
   // A function replacer: a string one would read $&, $' and $` in tool text as replacement patterns (mi-dev-2 on #331).
   return source.replace(SLOT, () => `const TOOLS = ${JSON.stringify(list, null, 2)};`);
+}
+
+// The page script with the tools inlined, from this plugin's own page/webmcp.js.
+export function pageScript(tools) {
+  return inlineTools(readFileSync(PAGE_SCRIPT, "utf8"), tools);
 }
 
 const pageFile = (dir, page) => path.join(dir, ...page.split("/").filter(Boolean), "index.html");
