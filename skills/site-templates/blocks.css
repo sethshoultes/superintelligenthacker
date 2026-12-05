@@ -1,5 +1,4 @@
-/* site-templates: our own small stylesheet for the core-block classes the serializer writes (Seth, 2026-11-06, on
-   superintelligentfoo#175: "2", so no WordPress block-library code is vendored). Colours come from the brand record as
+/* site-templates: our own small stylesheet for the core-block classes the serializer writes. Colours come from the brand record as
    theme.json's own variables (--wp--preset--color--<role>), so one stylesheet serves the static site and the block
    theme. The step-3 pixel diff against a real WordPress install decides whether it is close enough. */
 :root {
@@ -75,7 +74,7 @@ p { margin: 0 0 1em; }
 .wp-block-navigation__container { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; list-style: none; margin: 0; padding: 0; }
 .wp-block-navigation a.wp-block-navigation-item__content { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 600; text-decoration: none; }
 /* The current page and a hovered item keep the text's own colour and take the accent as a thick underline: accent-coloured
-   text fails contrast on a light ground when the accent is light (site-kit#370, 1.96:1 on key-site's gold). */
+   text fails contrast on a light ground when the accent is light. */
 .wp-block-navigation a.wp-block-navigation-item__content[aria-current="page"], .wp-block-navigation a.wp-block-navigation-item__content:hover {
   color: inherit; text-decoration: underline; text-decoration-color: var(--st-accent); text-decoration-thickness: 3px; text-underline-offset: 6px; }
 @media (min-width: 48rem) {   /* the header's menu ends where the content ends */
@@ -97,7 +96,7 @@ p { margin: 0 0 1em; }
 .contact .wp-block-button + .wp-block-button .wp-block-button__link { background: transparent; color: var(--st-accent);
   box-shadow: inset 0 0 0 2px var(--st-accent); }   /* call first; email and directions are outline */
 .services .wp-block-column > :last-child { margin-bottom: 0; }
-/* The skip link, WordPress's and the static page's alike (site-kit#526): hidden until a keyboard reaches it, then in the theme's
+/* The skip link, WordPress's and the static page's alike: hidden until a keyboard reaches it, then in the theme's
    colours at the top left. WordPress ships its own .screen-reader-text; the static page gets it here. */
 .screen-reader-text:not(:focus) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 a.skip-link.screen-reader-text:focus { position: absolute; top: .5rem; left: .5rem; z-index: 100; padding: .6rem 1rem; background: var(--st-accent); color: var(--st-on-accent); font-weight: 600; border-radius: 0.375rem; box-shadow: none; }
@@ -105,7 +104,7 @@ a.skip-link.screen-reader-text:focus { position: absolute; top: .5rem; left: .5r
 .work .wp-block-column { flex-basis: 16rem !important; }
 .work .wp-block-columns { align-items: stretch; }   /* equal-height cards, so the buttons below have room to sit on the bottom edge (the base rule is flex-start) */
 .work .wp-block-column { display: flex; flex-direction: column; }
-.work .wp-block-column > .wp-block-buttons { margin-top: auto; }   /* each card's button on its bottom edge, however long its words (superintelligentfamily#10) */
+.work .wp-block-column > .wp-block-buttons { margin-top: auto; }   /* each card's button on its bottom edge, however long its words */
 .work .wp-block-column:only-child { flex: 0 1 22rem !important; margin-inline: auto; }   /* a lone piece stays one card wide, centred, never a full-width box */
 .work .wp-block-image img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 0.5rem; }
 .work .wp-block-column .wp-block-heading { margin: 0.75rem 0 0.25rem; }
@@ -123,18 +122,19 @@ a.skip-link.screen-reader-text:focus { position: absolute; top: .5rem; left: .5r
 /* a grid, not the columns' flex wrap: a last item stays one item wide instead of stretching across the row */
 .menu > p:last-child { margin: 1.5rem 0 0; color: var(--st-muted); font-style: italic; }   /* the section's note */
 .menu + .menu { padding-top: 0; }   /* sections of one menu read as one list */
-/* text@1 and list@1 (site-kit#223): running words keep the line breaks they were written with (an address on its own
+/* text@1 and list@1: running words keep the line breaks they were written with (an address on its own
    lines), the same in WordPress, which shows a paragraph's saved text as is */
 .text p { white-space: pre-line; }
 .text > .wp-block-group + .wp-block-group { margin-top: 1.25rem; }
 .text img { max-width: 100%; height: auto; }
 .list .wp-block-list li + li { margin-top: 0.35rem; }
-.list .wp-block-list li { overflow-wrap: anywhere; }   /* a long address in a point breaks, so a phone never scrolls sideways (mi-dev-3 on #637) */
+.list .wp-block-list li { overflow-wrap: anywhere; }   /* a long address in a point breaks, so a phone never scrolls sideways */
 .text + .text, .text + .list, .list + .text, .list + .list { padding-top: 0; }   /* running words read as one piece, as .menu + .menu */
-.text:has(+ .list > .wp-block-list:first-child) { padding-bottom: 0; }   /* a list with no heading of its own (the list is its first child) is the words' list: no section gap from its intro (site-kit#636) */
-/* slot@1 (site-kit#223): a plugin's submit button in a slot (a PayPal button) looks like the site's own buttons */
+.text + .slot, .list + .slot { padding-top: 0; }   /* a form a plugin fills under its words reads as part of them */
+.text:has(+ .list > .wp-block-list:first-child) { padding-bottom: 0; }   /* a list with no heading of its own (the list is its first child) is the words' list: no section gap from its intro */
+/* slot@1: a plugin's submit button in a slot (a PayPal button) looks like the site's own buttons */
 .slot button[type="submit"] { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
-/* site-kit#679: a post's slides, a numbered strip of picture and words; one column on a phone */
+/* A post's slides, a numbered strip of picture and words; one column on a phone */
 .post-slides ol { list-style: none; counter-reset: slide; padding: 0; margin: 1rem 0 0; display: grid; gap: 1.5rem; }
 .post-slides li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 1rem; align-items: center; }
 .post-slides li .wp-block-image { margin: 0; }

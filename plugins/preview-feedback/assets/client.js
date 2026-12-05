@@ -1,14 +1,14 @@
-// preview-feedback's client (site-kit plugin; garage-door-smores#206). Loaded only on a preview deploy, by the plugin's
+// preview-feedback's client. Loaded only on a preview deploy, by the plugin's
 // Function. A "Feedback" button turns comment mode on; a click on the page drops a pin there and asks for a note; the
 // note, the element and a picture of it go to /__feedback/pins, which keeps them and posts them on the branch's PR.
 // Open pins reload for the next reviewer and can be resolved. Everything shown is set as text, and styles are set as
 // properties, so a site's strict CSP (no inline style or script) still lets it work.
 //
-// Who may comment is the site agent's to say (site-agent#41): "Sign in to comment" opens its magic-link sign-in in a
+// Who may comment is the site agent's to say: "Sign in to comment" opens its magic-link sign-in in a
 // popup, which hands this page a short-lived session for this site by postMessage. The session lives in memory only
 // and goes to this site's own routes as a bearer token; the edge checks it with the agent.
 //
-// A review link (site-kit#38) is the page plus ?review=<token>: the token goes to this tab's sessionStorage, leaves the
+// A review link is the page plus ?review=<token>: the token goes to this tab's sessionStorage, leaves the
 // URL bar, and the page sets the no-secret pf_review=1 cookie so the edge injects this client on the visit's later pages
 // too. The reviewer types a name once and comments with no sign-in. On the live site the pins become jobs on the board.
 //
@@ -23,7 +23,7 @@ const T = {
   font: "var(--pf-font, system-ui, sans-serif)", radius: "var(--pf-radius, 8px)",
 };
 
-// Who left a pin. One left through a review link carries a name its holder typed, and says so (site-kit#67).
+// Who left a pin. One left through a review link carries a name its holder typed, and says so.
 export const byline = (pin) => (pin.review ? `${pin.author} (review link)` : String(pin.author));
 
 const el = (tag, style = {}, text = "") => {
@@ -80,12 +80,12 @@ function endReview(text) {
 const ui = {};
 let commenting = false;
 let session = null;   // { token, expires }, from the agent's sign-in popup; never stored
-let previewing = false;   // site-agent#259 part 2: this live visit opened Feedback with ?preview=true
-// The client's settings are baked into this file by the edge, which serves it (site-kit#180): it fills the slot below from
+let previewing = false;   // This live visit opened Feedback with ?preview=true
+// The client's settings are baked into this file by the edge, which serves it: it fills the slot below from
 // the site's bindings (site, agent, frame) and the scope its host gives, whatever query string the request carried. So
 // every copy a page loads, by any tag or import(), names the same agent, and it doesn't matter which copy runs first.
 // Nothing is read from this file's URL or from the page. Served raw, without the edge, the slot is null and the client
-// does nothing (site-kit#155, #156: a URL, a DOM attribute or a tag's position is the page's to change).
+// does nothing.
 export const AGENT_ORIGIN = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/;
 const BAKED = /*pf-config*/null/*pf-config*/;
 export function clientConfig(baked) {
@@ -98,9 +98,9 @@ export function clientConfig(baked) {
     // The site agent's origin: every postMessage and every message the client accepts is checked against it. Without a
     // well-formed one the client does nothing.
     agent: AGENT_ORIGIN.test(agent) ? agent : "",
-    // site-agent#164: the studio's origins, which may greet this page (the edge defaults them to the agent).
+    // The studio's origins, which may greet this page (the edge defaults them to the agent).
     studio: Array.isArray(c.studio) ? c.studio.filter((o) => typeof o === "string" && AGENT_ORIGIN.test(o)) : [],
-    // site-agent#67: the note is written and sent in the site agent's own frame, which signs in and posts by itself. This
+    // The note is written and sent in the site agent's own frame, which signs in and posts by itself. This
     // page only tells it what was clicked; it never holds a session, so a script on the branch cannot post as the reviewer.
     framed: c.frame === true && !live,
   };
@@ -125,7 +125,7 @@ export function acceptSession(event, site = SITE, agent = AGENT) {
   return { token: d.token, expires: typeof d.expires === "string" ? d.expires : null };
 }
 
-// site-agent#164, #259: this page in the site agent's editing studio. The studio greets its frame with { type: "pf-studio",
+// This page in the site agent's editing studio. The studio greets its frame with { type: "pf-studio",
 // site }; only a message from one of the studio's origins (STUDIOS), for this site, sent by the window this page is framed
 // in, is taken, and the note goes back to that window at that origin. Feedback works as on any preview: a click opens the
 // same card, and its note goes to the studio's chat with what was clicked (frameContext), ready to send there, where the
@@ -136,12 +136,12 @@ export function acceptStudio(event, site = SITE, studios = STUDIOS, parent = typ
   const d = event?.data;
   if (!site || !studios.includes(event?.origin) || !d || d.type !== "pf-studio" || d.site !== site) return null;
   if (!parent || event.source !== parent || (typeof window !== "undefined" && parent === window)) return null;   // framed, and by that window
-  // 0.9.0 (site-agent#164): a greeting may name text the studio just added, for this page to show (showChange)
+  // 0.9.0: a greeting may name text the studio just added, for this page to show (showChange)
   const show = typeof d.show === "string" ? d.show.replace(/\s+/g, " ").trim() : "";
   return { win: event.source, origin: event.origin, show: show.length >= 2 && show.length <= TEXT_CAP ? show : null };
 }
 
-// 0.9.0 (site-agent#164): which of the page's blocks holds the text a change added: the first whose words, with spaces
+// 0.9.0: which of the page's blocks holds the text a change added: the first whose words, with spaces
 // collapsed, contain it. -1 when none does.
 export function holding(texts, text) {
   const want = String(text).replace(/\s+/g, " ").trim();
@@ -153,7 +153,7 @@ export function holding(texts, text) {
 // scrolls: a greeting can't make the page do anything else.
 const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, td, th, dd, dt, figcaption, blockquote";
 // One highlight at a time: a second call first puts the last block's own outline back and cancels its timer, so what it
-// saves is always the page's own, never a highlight (game-review on site-kit#196: two calls within four seconds left it on).
+// saves is always the page's own, never a highlight.
 let lit = null;   // { at, was, timer }
 function unlight() {
   if (!lit) return;
@@ -197,7 +197,7 @@ async function api(path, init = {}) {
   return body;
 }
 
-// The sign-in opens in a popup that hands the session back. A blocked popup opens it in this tab instead (site-agent#302),
+// The sign-in opens in a popup that hands the session back. A blocked popup opens it in this tab instead,
 // with `return` (this page) and `nonce`: the agent then mints no session, only a one-time code, and sends the person back
 // here with it, which takeCode picks up. The code is swapped only with the nonce this tab keeps, so a code from someone
 // else's sign-in signs nobody in.
@@ -224,7 +224,7 @@ function signIn() {
   location.assign(signInUrl(AGENT, SITE, location.href, nonce));
 }
 
-// site-agent#302: the agent's way back puts a one-time code in the fragment, "#pf-code=<code>". It is taken once: the
+// The agent's way back puts a one-time code in the fragment, "#pf-code=<code>". It is taken once: the
 // address is cleaned of it before anything else runs, and only then swapped. { code, clean } or null.
 export function takeCode(href) {
   const u = new URL(href);
@@ -253,7 +253,7 @@ function signedOut() {
   ui.button.setAttribute("aria-pressed", "false");
 }
 
-// site-agent#119: redrawing the pins removes only the pin markers. The open card lives in the same layer, and a pin list
+// Redrawing the pins removes only the pin markers. The open card lives in the same layer, and a pin list
 // that comes back after a click opened one (the frame lists them on its own clock) used to wipe the card away.
 const clearMarkers = () => ui.layer.querySelectorAll("button[data-pin]").forEach((b) => b.remove());
 
@@ -271,7 +271,7 @@ async function loadPins() {
 }
 
 // The element a stored pin points at. A selector the browser rejects is logged and the pin skipped, so one bad pin
-// cannot stop the others drawing (site-kit#29). { ok: false } for a rejected selector; target null when nothing matches.
+// cannot stop the others drawing. { ok: false } for a rejected selector; target null when nothing matches.
 export function pinTarget(selector, doc = document) {
   try {
     return { ok: true, target: doc.querySelector(selector) };
@@ -309,9 +309,9 @@ function card(left, top) {
     fontFamily: T.font, fontSize: "14px", lineHeight: "1.4", boxShadow: "0 8px 28px rgba(0,0,0,.18)", boxSizing: "border-box",
   });
   c.className = "pf-card";
-  ui.status.hidden = true;   // superintelligentfoo#619's second read: "Click anywhere…" is the wrong instruction once a card is open
+  ui.status.hidden = true;   // "Click anywhere…" is the wrong instruction once a card is open
   c.addEventListener("click", (e) => e.stopPropagation());
-  // site-agent#117 (Seth: "theres no way to close these if you want to do something else"): every card has an ×.
+  // Every card has an ×, so it can be closed to do something else.
   const x = el("button", {
     display: "block", marginLeft: "auto", marginTop: "-6px", marginRight: "-6px", width: "36px", height: "36px", padding: "0",
     border: "0", borderRadius: "50%", background: "transparent", color: T.ink, fontFamily: T.font, fontSize: "22px", lineHeight: "1", cursor: "pointer",
@@ -388,7 +388,7 @@ async function picture(target) {
 
 // Cards sit above the bar (bottom 12px, 44px tall) so a phone's short window never stacks them.
 const BAR_CLEAR = 68;
-// site-kit#296: the room kept at the page's end for the bar is a spacer in the colour of the page's last section (the
+// The room kept at the page's end for the bar is a spacer in the colour of the page's last section (the
 // third Trenz read: as body padding it showed as a black strip under a white footer); a transparent one adds no colour.
 export const footColour = (bg) => (!bg || bg === "transparent" || /^rgba\(.*,\s*0\)$/.test(bg) ? "" : bg);
 function lastSection() {
@@ -421,10 +421,10 @@ function noteCard(pageX, pageY, label, send) {
 }
 
 // The Save step on its own, so a test runs it: the spot (frameContext: path, selector, the element's words, x, y, viewport)
-// and the note go up as a pin. A saved note closes its card and ends comment mode, so the next click follows the link
-// (site-kit#689); a refused one keeps the card, words and all, and comment mode, so nothing typed is lost. io holds the
+// and the note go up as a pin. A saved note closes its card and ends comment mode, so the next click follows the link;
+// a refused one keeps the card, words and all, and comment mode, so nothing typed is lost. io holds the
 // page's own api, closeCard, mark and status, so the test passes stand-ins (the same pattern as exitPreview).
-// The job a live note became, as the edge returns it (site-kit#701): shown only when it is a plain short id.
+// The job a live note became, as the edge returns it: shown only when it is a plain short id.
 export const JOB_ID = /^[A-Za-z0-9_-]{1,40}$/;
 export function sentText(out) {
   if (!out.posted) return `Not sent: ${out.why}.`;
@@ -459,10 +459,10 @@ function ask(target, x, y, pageX, pageY) {
   });
 }
 
-// site-agent#259 (0.12.0): in the studio, this page only says where the person pointed: the element (its selector and
+// In the studio, this page only says where the person pointed: the element (its selector and
 // words) and its box in the frame's viewport. The studio draws the conversation card itself, over the frame at that box,
 // where the person types and sends and the answer is shown. Nothing is typed here, and nothing comes back: this page is
-// the branch's own code, which the studio never lets drive a turn or read one (the lead's CHANGE on site-agent#269).
+// the branch's own code, which the studio never lets drive a turn or read one.
 export function studioPoint(target, x, y, path = location.pathname, vw = innerWidth, vh = innerHeight) {
   const r = target?.getBoundingClientRect?.() ?? { left: x, top: y, width: 0, height: 0 };
   const box = { left: Math.round(r.left), top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) };
@@ -479,10 +479,10 @@ function askStudio(target, x, y) {
 
 // The context the frame needs, and nothing else: the frame shows it, and the reviewer types the note there. text is the
 // clicked element's words as shown (innerText, so hidden text and <script>/<style> contents stay out; an SVG element has no
-// innerText, so its textContent), trimmed and capped (site-kit#25: what "Make this change" asks the agent to change); it
+// innerText, so its textContent), trimmed and capped; it
 // comes from this page, which is the branch's own code, so the agent treats it as data.
 export const TEXT_CAP = 300;
-// #619, foo's read: a tap on a box of buttons read "See a day with it Read the questions". When the element has no words
+// A tap on a box of buttons read "See a day with it Read the questions". When the element has no words
 // of its own, its children's texts are joined with " · ", so each one reads as its own.
 const words = (n) => String(n?.innerText ?? n?.textContent ?? "").replace(/\s+/g, " ").trim();
 // The children's words when the element has none of its own and more than one child has some, else null.
@@ -495,10 +495,10 @@ export function labelFor(target) {
   return joinedParts(target)?.join(" · ") ?? words(target);
 }
 
-// site-kit#296, the fourth Trenz read: a tap on the footer headed the card with all of its links run together. A label
+// A tap on the footer headed the card with all of its links run together. A label
 // joined from several children and longer than LABEL_CAP names the landmark it sits in ("the footer"), else the box's
 // first heading. An element with words of its own (a link, a button, an address line in the footer) keeps them, up to
-// TEXT_CAP, since "Make this change" asks the agent to change those words (site-kit#25; dev-2's read on #300).
+// TEXT_CAP, since "Make this change" asks the agent to change those words.
 export const LABEL_CAP = 60;
 const LANDMARKS = [["footer, [role=contentinfo]", "the footer"], ["header, [role=banner]", "the header"],
   ["nav, [role=navigation]", "the menu"], ["aside, [role=complementary]", "the sidebar"]];
@@ -521,7 +521,7 @@ function closeFrame() {
   frame = null;
 }
 
-// site-agent#117: × , Esc, Cancel and a click away all close the open card and end comment mode, so the page is usable
+// × , Esc, Cancel and a click away all close the open card and end comment mode, so the page is usable
 // again at once; Feedback turns commenting back on.
 function closeCard() {
   closeFrame();
@@ -532,7 +532,7 @@ function closeCard() {
 }
 
 // What a key or a click does while a card is open. Esc, and a click outside the card (and off the bar), close an empty
-// card and keep one with words typed in it, so neither loses a note (site-agent#119); the × and Cancel always close.
+// card and keep one with words typed in it, so neither loses a note; the × and Cancel always close.
 // The agent's frame alone knows whether its note is empty, so it is asked ("away") and closes itself if so.
 export function closeOn(e, { open, framed, typed, inCard, inBar }) {
   if (!open) return null;
@@ -548,7 +548,7 @@ export function frameHeight(h, vh = innerHeight) {
   return Math.round(Math.max(120, Math.min(n, vh - BAR_CLEAR - 40)));
 }
 
-// site-kit#296 (the Trenz design read: the card was a blank box): how long a card waits for the agent's frame to answer,
+// The card was a blank box): how long a card waits for the agent's frame to answer,
 // and whether a CSP report is this page refusing that frame (no frame-src for the agent, so default-src applies).
 export const FRAME_WAIT_MS = 8000;
 export function frameBlocked(e, agent = AGENT) {
@@ -574,7 +574,7 @@ function frameFailed(kind) {
   keepInView();   // the sheet is shorter now
 }
 
-// #619: the frame writes in the page's font, ink and --pf-* colours. site-kit#296 (mkt-dev's re-read): the hidden list
+// The frame writes in the page's font, ink and --pf-* colours. The hidden list
 // frame is greeted the same way, so no frame of ours is left unthemed.
 function hello() {
   const s = getComputedStyle(document.body);
@@ -602,13 +602,12 @@ function openFrame(c, then) {
   });
 }
 
-// site-kit#265 (the frame's design read on fartranker, superintelligentfoo#619: the card covered what was clicked):
-// where the frame's card goes for an element whose viewport box is r. Wider than PHONE: beside it, on the side with room,
+// Where the frame's card goes for an element whose viewport box is r. Wider than PHONE: beside it, on the side with room,
 // else below or above it. A phone gets a bottom sheet ({sheet: true}), and the page scrolls the element above it.
 export const PHONE = 600;
 export const HINT_MS = 4000;   // how long the comment-mode hint stays up on a phone
 // Every spot that fits beside the element, in order: right, left, below, above (the last always, as a fallback).
-// #619, foo's first read: the frame wears the site's own --pf-* colours, as the card does (the frame takes hex only).
+// The frame wears the site's own --pf-* colours, as the card does (the frame takes hex only).
 // Only the ones the site sets, as computed (a var() is resolved), capped.
 export function pfColours(style) {
   const out = {};
@@ -632,7 +631,7 @@ export function cardCandidates(r, { vw = innerWidth, vh = innerHeight, sx = scro
 }
 export const cardSpot = (r, view) => cardCandidates(r, view)[0];
 
-// site-kit#296 (the Trenz design read: on a phone the sheet covered what sat under the clicked element): how far to
+// On a phone the sheet covered what sat under the clicked element): how far to
 // scroll so the element sits in the middle of the window above the sheet, with room around it; one taller than that
 // room starts at its top. Small moves are skipped, so the page does not twitch.
 export function sheetScroll(r, sheetTop, gap = 16) {
@@ -641,7 +640,7 @@ export function sheetScroll(r, sheetTop, gap = 16) {
   const by = Math.round(r.top - want);
   return Math.abs(by) < 8 ? 0 : by;
 }
-// site-kit#296 (mkt-dev's re-read: at 1280 a footer link's card covered the address and the Call button above it): how
+// How
 // far to scroll the page up so a card h tall fits beside an element whose viewport box is r, top to top, above the bar.
 // 0 when it already fits, or when the window is too short for any card to.
 export function liftFor(r, { vh = innerHeight, h = 340, gap = 8 } = {}) {
@@ -666,7 +665,7 @@ function keepInView() {
   if (by) liftPage(by);   // the third Trenz read: a footer link at the page's end gets the room it lacks, as on a wide screen
 }
 
-// #619's fourth read: beside "Continue Reading" the first spot sat on the headline. Of the spots that fit, the card takes
+// Beside "Continue Reading" the first spot sat on the headline. Of the spots that fit, the card takes
 // the one whose box covers the least text (cover(spot) -> a count); the first of the least wins, so the order still decides.
 export function pickSpot(spots, cover) {
   let best = spots[0], least = Infinity;
@@ -700,8 +699,8 @@ function askInFrame(target, x, y, pageX, pageY) {
     spot = pickSpot(cardCandidates(r), (s) => textCover(s));
   }
   const c = card(spot.left ?? 0, spot.top ?? 0);
-  c.style.padding = "6px";   // the frame draws no box of its own (site-agent#190), so the card is the only one
-  // #619's third read: the × sat in a band of its own above the frame's first line; it sits in the card's corner instead,
+  c.style.padding = "6px";   // the frame draws no box of its own, so the card is the only one
+  // The × sat in a band of its own above the frame's first line; it sits in the card's corner instead,
   // and the frame's first line leaves room for it (site-agent).
   Object.assign(c.firstChild.style, { position: "absolute", top: "4px", right: "4px", margin: "0", width: "32px", height: "32px", zIndex: "1" });
   if (spot.sheet) {
@@ -771,7 +770,7 @@ function onFrame(event) {
     if (h) frame.el.style.height = `${h}px`;
     keepInView();   // the sheet's top moved with its height
   }
-  // site-kit#25: the frame asked the site agent to make the change; the job edits this preview's own branch.
+  // The frame asked the site agent to make the change; the job edits this preview's own branch.
   if (d.type === "pf-changed") {
     closeFrame();
     const job = typeof d.job === "string" ? d.job.slice(0, 40) : "";
@@ -831,16 +830,16 @@ function toggle() {
   ui.button.textContent = commenting ? "Done" : "Feedback";
   ui.button.setAttribute("aria-pressed", String(commenting));
   document.documentElement.style.cursor = commenting ? "crosshair" : "";
-  const verb = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";   // #619 read 4: "Click" on a phone
+  const verb = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";   // "Click" on a phone
   status(commenting ? `${verb} anywhere on the page to leave a note.` : "");
-  // superintelligentfoo#619's third read: on a phone the hint sat over the page's call to action. It lets taps through
+  // On a phone the hint sat over the page's call to action. It lets taps through
   // (pointer-events, in start()) and, on a phone, goes after a few seconds; the Done button still says comment mode is on.
   const hint = ui.status.textContent;
   if (commenting && innerWidth < PHONE) setTimeout(() => { if (commenting && ui.status.textContent === hint) ui.status.hidden = true; }, HINT_MS);
   if (commenting && FRAMED && !review) listInFrame();
 }
 
-// site-agent#259 part 2: ?preview=true on a live page turns Feedback on for this visit. The flag is no secret and grants
+// ?preview=true on a live page turns Feedback on for this visit. The flag is no secret and grants
 // nothing: the no-secret pf_preview=1 session cookie only tells the edge to load this client on the visit's later pages, and
 // a note still needs the agent's sign-in. The session stays in memory, as on a preview: a later page signs in again with
 // one click (the popup's "Continue as", from the agent's own day cookie).
@@ -850,11 +849,11 @@ export function previewFlag(href, cookie) {
   if (asked === "true") return true;
   return /(?:^|;\s*)pf_preview=1(?:;|$)/.test(cookie || "");
 }
-// The whole gate, as one tested decision (mi-dev-5 on site-kit#682): Feedback through the agent's sign-in only on the live
+// The whole gate, as one tested decision: Feedback through the agent's sign-in only on the live
 // site and only with the flag. A live page that got this client another way (a review visit's new tab, the Studio's frame)
 // sets no cookie and shows no button. Answers { on, set }: whether Feedback is on, and the cookie to write, which only an
-// actual ?preview=true writes. The cookie lasts two hours from that link (the lead's ruling after Seth saw it stay on for
-// the whole browser session), so a later page of the visit reads it and never pushes its end back.
+// actual ?preview=true writes. The cookie lasts two hours from that link, so a later page of the visit reads it and never
+// pushes its end back.
 export const PREVIEW_COOKIE = "pf_preview=1; path=/; Max-Age=7200; SameSite=Lax; Secure";
 export function previewState(live, href, cookie) {
   if (!live || !previewFlag(href, cookie)) return { on: false, set: null };
@@ -870,8 +869,8 @@ export function exitPreview(href, write = (c) => { document.cookie = c; }, go = 
   u.searchParams.delete("preview");
   go(u.href);
 }
-// The page's own call takes its inputs here, so a test calls the very function start() runs (mi-dev-5's second read on
-// #682): it sets the visit's cookie and turns Feedback on only when previewState says so. Answers whether it did.
+// The page's own call takes its inputs here, so a test calls the very function start() runs.
+// It sets the visit's cookie and turns Feedback on only when previewState says so. Answers whether it did.
 export function takePreview(live = LIVE, href = location.href, cookie = document.cookie, write = (c) => { document.cookie = c; }) {
   const { on, set } = previewState(live, href, cookie);
   if (!on) return false;
@@ -903,7 +902,7 @@ function focusRing() {
   }
 }
 
-// The small "Exit feedback" control beside the button on a ?preview=true visit (site-agent#259).
+// The small "Exit feedback" control beside the button on a ?preview=true visit.
 function exitControl() {
   const x = el("button", { pointerEvents: "auto", width: "32px", height: "32px", minWidth: "32px", borderRadius: "16px", border: `1px solid ${T.line}`, background: T.bg, color: T.ink, fontFamily: T.font, fontSize: "18px", lineHeight: "1", cursor: "pointer" }, "\u00d7");
   x.type = "button";
@@ -915,7 +914,7 @@ function exitControl() {
 
 // What the button starts as on a load: "Feedback" for a review link or the agent's frame; on the live site, the sign-in
 // and the exit control only when this visit opened Feedback with ?preview=true, else hidden (nothing to comment with).
-// A code return (site-agent#302) and the agent's messages change it after.
+// A code return and the agent's messages change it after.
 export function startState({ review = false, framed = false, live = false, previewing = false, signedIn = false } = {}) {
   if (review || framed) return { text: "Feedback", hidden: false, exit: false };
   if (live && previewing) return { text: signedIn ? "Feedback" : "Sign in to comment", hidden: false, exit: true };
@@ -927,17 +926,17 @@ async function start() {
   takeReview();
   takePreview();
   ui.layer = el("div", { position: "absolute", left: "0", top: "0", width: "0", height: "0", zIndex: Z });
-  // site-kit#265: bottom right, in the site's font, the button outermost, so a page's own bottom-left call to action stays clear.
+  // Bottom right, in the site's font, the button outermost, so a page's own bottom-left call to action stays clear.
   // --pf-bar-right moves it left of anything else fixed there, as S'mores does past Talk's campfire bubble.
-  ui.bar = el("div", { position: "fixed", right: "var(--pf-bar-right, 12px)", bottom: "12px", zIndex: Z, display: "flex", flexDirection: "row-reverse", gap: "8px", alignItems: "center", fontFamily: T.font, fontSize: "14px", pointerEvents: "none" });   // #619 read 4: only the button catches taps
+  ui.bar = el("div", { position: "fixed", right: "var(--pf-bar-right, 12px)", bottom: "12px", zIndex: Z, display: "flex", flexDirection: "row-reverse", gap: "8px", alignItems: "center", fontFamily: T.font, fontSize: "14px", pointerEvents: "none" });   // Only the button catches taps
   ui.button = el("button", { pointerEvents: "auto", padding: "10px 14px", minHeight: "44px", borderRadius: "22px", border: "0", background: T.accent, color: T.onAccent, fontFamily: T.font, fontWeight: "600", cursor: "pointer" }, "Sign in to comment");
   ui.button.type = "button";
   ui.button.setAttribute("aria-pressed", "false");
-  ui.status = el("span", { background: T.bg, color: T.ink, padding: "6px 12px", borderRadius: "999px", border: `1px solid ${T.line}`, boxShadow: "0 4px 14px rgba(0,0,0,.15)", fontFamily: T.font, maxWidth: "min(55vw, 280px)", pointerEvents: "none" });   // #619 read 4: a chip, not bare text
+  ui.status = el("span", { background: T.bg, color: T.ink, padding: "6px 12px", borderRadius: "999px", border: `1px solid ${T.line}`, boxShadow: "0 4px 14px rgba(0,0,0,.15)", fontFamily: T.font, maxWidth: "min(55vw, 280px)", pointerEvents: "none" });   // A chip, not bare text
   ui.status.setAttribute("role", "status");
   ui.status.hidden = true;
   ui.bar.append(ui.button, ui.status);
-  // site-kit#296 (the Trenz design read: the bar sat on the footer's last links): the page keeps room at its end for the
+  // The bar sat on the footer's last links): the page keeps room at its end for the
   // bar, so its last lines scroll clear of it. Previews only, like everything here.
   const last = lastSection();
   ui.foot = el("div", { height: `${BAR_CLEAR}px`, background: footColour(last && getComputedStyle(last).backgroundColor) });
@@ -958,7 +957,7 @@ async function start() {
   }
   if (review) loadPins();
   else if (FRAMED) window.addEventListener("message", onFrame);
-  // site-agent#302: back from a sign-in that had no opener: clean the address, swap the code, and open Feedback.
+  // Back from a sign-in that had no opener: clean the address, swap the code, and open Feedback.
   const back = !review && !FRAMED ? takeCode(location.href) : null;
   if (back) {
     history.replaceState(history.state, "", back.clean);
@@ -1003,7 +1002,7 @@ async function start() {
     return true;
   };
   document.addEventListener("keydown", closer);
-  // site-kit#296: a page whose CSP refuses the agent's frame gets words in the card at once, not after the wait.
+  // A page whose CSP refuses the agent's frame gets words in the card at once, not after the wait.
   document.addEventListener("securitypolicyviolation", (e) => { if (frameBlocked(e)) frameFailed("blocked"); });
   document.addEventListener("click", (e) => {
     if (closer(e)) return;

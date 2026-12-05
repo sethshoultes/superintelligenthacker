@@ -1,4 +1,4 @@
-// official-embed (site-kit#573): the YouTube facade. Page load fetches nothing from YouTube. This script only turns the play
+// official-embed: the YouTube facade. Page load fetches nothing from YouTube. This script only turns the play
 // button on; one click swaps the poster for the no-cookie iframe, and that press is what starts the video.
 (function () {
   var ID = /^[A-Za-z0-9_-]{11}$/;
