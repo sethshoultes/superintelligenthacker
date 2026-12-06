@@ -505,7 +505,7 @@ def problems(record, blocks, page_types, publish=False, require=(), brand=None):
     """Every problem with a whole layout record. With the brand record, a section's `band` is also held to what the brand defines."""
     if _has_surrogate(record):  # first, and alone: every other message may quote the text, and none of it can be written
         return ["the record has a broken character (a lone surrogate, U+D800 to U+DFFF) that can't be saved: retype the text that holds it"]
-    if not isinstance(record, dict) or set(record) - {"template", "why", "pages", "slots", "menu", "footer", "business", "email", "security", "auth_md", "security_schemes", "content_signal", "skills", "auth_host"} or not isinstance(record.get("pages"), list):
+    if not isinstance(record, dict) or set(record) - {"template", "why", "pages", "slots", "menu", "footer", "business", "email", "security", "auth_md", "security_schemes", "content_signal", "skills", "auth_host", "apis"} or not isinstance(record.get("pages"), list):
         return ['the record is {"template": name, "why": text, "pages": [...]} and may have "slots"']
     out, ids, paths, links = [], set(), [], []
     # game-dev-3 on #125: a record must name a starter that exists, and that starter's routes always apply, so neither
@@ -620,6 +620,8 @@ def problems(record, blocks, page_types, publish=False, require=(), brand=None):
         import discovery   # here, not at the top: layout.py is loaded by path before its folder is on sys.path
         out += [f"skills: {m}" for m in discovery.problems({"origin": "https://example.com", "name": "site", "description": "site",
                                                              "skills": record["skills"]})]
+    if "apis" in record:   # herdos#4642: hosted APIs the site runs elsewhere, held to discovery.py's one rule
+        out += _sibling("discovery").api_problems(record["apis"])
     if "auth_host" in record and not (isinstance(record["auth_host"], str) and AUTH_HOST.fullmatch(record["auth_host"])):
         out.append('auth_host must be the sign-in host\'s https origin, e.g. "https://auth.example.com": lowercase, no path or port')
     if "menu" in record:

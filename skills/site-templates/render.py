@@ -122,9 +122,9 @@ USES = ("sk-layout-stacked", "sk-logo", "sk-logo-large", "sk-style-link", "sk-ti
 
 
 def hero_then_text(sections):
-    """site-kit#526: a hero with no picture, right above a text or list section (the two whose gap the hero rule closes)."""
+    """site-kit#526: a hero with no picture, right above a text or list section, or a slot (herdos#4569): the sections whose gap the hero rule closes."""
     kind = lambda s: s["block"].split("@")[0]   # noqa: E731
-    return any(kind(a) == "hero" and not (a.get("props") or {}).get("image") and kind(b) in ("text", "list")
+    return any(kind(a) == "hero" and not (a.get("props") or {}).get("image") and kind(b) in ("text", "list", "slot")
                for a, b in zip(sections, sections[1:]))
 
 
@@ -303,7 +303,7 @@ def look(brand_rec, bands_used=(), uses=()):
             panel = f"background:var(--wp--preset--color--surface);{frame};box-shadow:6px 6px 0 {shadow};box-sizing:border-box;max-width:none"
             rules.append(f"main :is(.text,.list,.doc,.docs-search-band).wp-block-group:not([class*=sk-band-]){{{panel};width:{cap};{edge};padding:{pad}}}"
                          f"main :is(.work,.slot).wp-block-group:not([class*=sk-band-]){{{panel};width:min(100% - 2rem,var(--st-width));{edge};padding:{pad}}}"
-                         f"main :is(.services,.faq).wp-block-group:not([class*=sk-band-])>.wp-block-heading{{{panel};width:fit-content;padding:.35em .75em}}"
+                         f"main :is(.services,.faq,.fold).wp-block-group:not([class*=sk-band-])>.wp-block-heading{{{panel};width:fit-content;padding:.35em .75em}}"
                          f"main>.wp-block-post-title{{{panel};width:fit-content;max-width:min(100% - 2rem,var(--st-width));{edge};"
                          "padding:.3em .75em;font-size:clamp(2.4rem,6vw,3.6rem)}"
                          # the docs index's titles in the heading colour, as every other card's title (not the link's accent)
@@ -468,6 +468,12 @@ def look(brand_rec, bands_used=(), uses=()):
                      ":is(header,main) .wp-block-navigation__container>.wp-block-navigation-item{flex:1 1 40%}"
                      ":is(header,main) .wp-block-navigation a.wp-block-navigation-item__content{display:flex;width:100%;box-sizing:border-box;"
                      "align-items:center;justify-content:center;min-height:44px;text-align:center}}")
+    if header.get("layout") == "row":   # herdos#4569: the logo and name side by side, the menu on the same row at every width,
+        # right-aligned (a short menu; the stacked default made a 192px header on a phone and put the h1 at 232px)
+        rules.append("header .wp-block-columns{flex-wrap:nowrap!important;align-items:center}"
+                     "header .wp-block-column{flex:0 1 auto!important;flex-basis:auto!important;width:auto}"
+                     "header .wp-block-column:first-child{display:flex;align-items:center;gap:.75rem}"
+                     "header .wp-block-column:last-child{flex:1 1 auto!important;display:flex;justify-content:flex-end}")
     if header.get("nav_case") == "upper":
         rules.append(".wp-block-navigation a.wp-block-navigation-item__content{text-transform:uppercase}")
     if header.get("logo_size") == "large" and "image" not in header:   # a banner replaces the logo
@@ -592,8 +598,9 @@ def look(brand_rec, bands_used=(), uses=()):
         # trenzbarbershop#37 (designer read): the footer's brand line centres over the row too, and the row gets room below
         rules.append(".sk-footer-row .wp-block-navigation__container{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem 1.5rem}"
                      "footer:has(.sk-footer-row){text-align:center}.sk-footer-row{margin-bottom:1rem}")
-    if "sk-footer-note" in uses:   # site-kit#424: the footer's small print, in the band's own ink, quieter than the links
-        rules.append(".sk-footer-note{margin:.75rem 0 0;font-size:.875rem;opacity:.8}")
+    if "sk-footer-note" in uses:   # site-kit#424: the footer's small print, in the band's own ink, smaller than the links
+        # herdos#4569: no fade; the muted ink at .8 was 4.14:1 on its ground, under the 4.5:1 small print needs
+        rules.append(".sk-footer-note{margin:.75rem 0 0;font-size:.875rem}")
     if "sk-footer-family" in uses:   # site-kit#428: the family row, one line that wraps, the current site in bold and not linked
         rules.append(".sk-footer-family{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem 1rem;margin:1rem 0 0;font-size:.875rem}"
                      ".sk-footer-family p{margin:0;opacity:.8}.sk-footer-family ul{display:flex;flex-wrap:wrap;gap:.25rem 1rem;"
@@ -621,7 +628,7 @@ def look(brand_rec, bands_used=(), uses=()):
     if "sk-hero-text" in uses and (brand_rec.get("panels") or {}).get("hero") != "scene" and (brand_rec.get("panels") or {}).get("prose") != "surface":   # site-kit#526: a text-only hero's own bottom padding is the gap to the words
         # under it; the next section's top padding doubled it. A scene hero is a bordered panel with no bottom padding, so it keeps it.
         # Neither side on a band: a band's edge needs its padding.
-        rules.append(".hero:not(:has(img),[class*=sk-band-])+:is(.text,.list):not([class*=sk-band-]){padding-top:0}")
+        rules.append(".hero:not(:has(img),[class*=sk-band-])+:is(.text,.list,.slot):not([class*=sk-band-]){padding-top:0}")   # a slot's form too (herdos#4569)
     if {b for b in bands_used if b in ("light", "dark")}:   # blocks.css drops the top padding of a text/list/menu section that follows another
         rules.append(":is(.text,.list,.menu):is(.sk-band-light,.sk-band-dark){padding-top:2.5rem}")   # one; a band's edge needs its padding back
     bands = brand_rec.get("bands") or {}

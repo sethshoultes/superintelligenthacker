@@ -179,7 +179,9 @@ def discovery_config(record, brand_rec, origin):
             # A site's own skills (herdos#3873's agent-skills): each SKILL.md is read from the site's folder at build time.
             **({"skills": record["skills"]} if record.get("skills") else {}),
             # doorman#192: the site's own /auth.md, how an agent signs a person in here; discovery.py writes it as given
-            **({"auth_md": record["auth_md"]} if record.get("auth_md") else {})}
+            **({"auth_md": record["auth_md"]} if record.get("auth_md") else {}),
+            # herdos#4642: hosted APIs the site runs elsewhere, each an item of its api-catalog
+            **({"apis": record["apis"]} if record.get("apis") else {})}
 
 
 def agent_card(record, brand_rec, origin):
@@ -200,7 +202,11 @@ def jsonld(record, page, brand_rec, origin, logo, body_html, family=None):
     if page["path"] == "/":
         blocks += [{"@context": "https://schema.org", "@type": "Organization", "@id": org, "name": brand_rec["name"],
                     "url": f"{origin}/", "logo": origin + logo, "description": record["why"],
-                    **({"email": record["email"]} if record.get("email") else {})},
+                    **({"email": record["email"], "contactPoint": {"@type": "ContactPoint", "email": record["email"],
+                                                                     "contactType": "customer support"}} if record.get("email") else {}),
+                    # herdos#4642: a real business's address is the Organization's too, the same fields the business block has
+                    **({"address": address(record["business"])} if isinstance(record.get("business"), dict)
+                       and len(address(record["business"])) > 1 else {})},
                    {"@context": "https://schema.org", "@type": "WebSite", "@id": f"{origin}/#website",
                     "name": brand_rec["name"], "url": f"{origin}/", "publisher": {"@id": org}}]
         if record.get("business"):
@@ -209,17 +215,24 @@ def jsonld(record, page, brand_rec, origin, logo, body_html, family=None):
         if related:   # site-kit#428: the family's other sites, as the home page's related links
             blocks.append({"@context": "https://schema.org", "@type": "WebPage", "@id": f"{origin}/#webpage", "url": f"{origin}/",
                            "isPartOf": {"@id": f"{origin}/#website"}, "relatedLink": related})
-    qa = re.findall(r"<summary>(.*?)</summary><p>(.*?)</p>", body_html, re.S)
+    # site-kit#734: only a section classed faq holds questions; a fold of reference (faq@1 with "reference") never enters
+    faqs = "".join(re.findall(r'<section\b[^>]*\bclass="[^"]*\bfaq\b[^"]*"[^>]*>(.*?)</section>', body_html, re.S))
+    qa = re.findall(r"<summary>(.*?)</summary><p>(.*?)</p>", faqs, re.S)
     if qa:
         blocks.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": _text(q), "acceptedAnswer": {"@type": "Answer", "text": _text(a)}} for q, a in qa]})
     return blocks
 
 
+def address(b):
+    """The record business's PostalAddress: only the fields it gives, never one made up."""
+    return {"@type": "PostalAddress", **{k: b[k] for k in ("streetAddress", "addressLocality", "addressRegion", "postalCode",
+                                                          "addressCountry") if k in b}}
+
+
 def business(b, brand_rec, origin, logo, org):
     """site-kit#301: the record's business as one LocalBusiness block, under the Organization. Only the fields given."""
-    addr = {"@type": "PostalAddress", **{k: b[k] for k in ("streetAddress", "addressLocality", "addressRegion", "postalCode",
-                                                          "addressCountry") if k in b}}
+    addr = address(b)
     out = {"@context": "https://schema.org", "@type": b["@type"], "@id": f"{origin}/#business", "name": brand_rec["name"],
            "url": f"{origin}/", "image": origin + logo, "parentOrganization": {"@id": org}, "address": addr}
     if "telephone" in b:

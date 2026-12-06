@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { SRC, TAG, endpointUrl, plan, problems, trialMeta } from "../scripts/webmcp.mjs";
+import { SRC, TAG, endpointUrl, inlineTools, pageScript, plan, problems, trialMeta } from "../scripts/webmcp.mjs";
+import { createHash } from "node:crypto";
 
 const SCRIPT = fileURLToPath(new URL("../scripts/webmcp.mjs", import.meta.url));
 const PAGE_JS = fileURLToPath(new URL("../page/webmcp.js", import.meta.url));
@@ -298,4 +299,26 @@ test("with a token, a named page without one </head> is refused and nothing is w
   const r = await plan(d, cfg({ ...BLOCK, originTrial: TOKEN }), { offline: true });
   assert.deepEqual(r.errors, ["/ has 0 </head> tags; the origin-trial meta goes before the one"]);
   assert.deepEqual(r.files, {});
+});
+
+test("an HTML site's build output is byte for byte what main's pageScript wrote before inlineTools was split out (site-kit#683)", async () => {
+  // sha256 of each file plan() wrote for this fixture at main 0.2.0 (site-kit#712), from the real generator before the split.
+  const d = site();
+  const { errors, files } = await plan(d, cfg(BLOCK), { offline: true });
+  assert.deepStrictEqual(errors, []);
+  const got = Object.fromEntries(Object.entries(files).map(([f, t]) => [path.relative(d, f), createHash("sha256").update(t).digest("hex")]));
+  assert.deepStrictEqual(got, {
+    [path.join("assets", "plugins", "webmcp", "webmcp.js")]: "b15118cb701281011c716255f0d5c54ad4fbe604633116e489c642c9ace19e8b",
+    "index.html": "8b2d728fc793eee234a7f1865ed669d8fcf0b8410d3f28a3ed43f0815dc4b691",
+    [path.join("tools", "a", "index.html")]: "8b2d728fc793eee234a7f1865ed669d8fcf0b8410d3f28a3ed43f0815dc4b691",
+  });
+});
+
+test("inlineTools alone: a page source and the tools in, the script out, with only the five tool keys, annotations kept (site-kit#683)", () => {
+  const source = "// head\nconst TOOLS = [];\n// tail $& $'\n";
+  const out = inlineTools(source, [{ ...LLMS, extra: "dropped" }]);
+  assert.strictEqual(out, `// head\nconst TOOLS = ${JSON.stringify([{ name: LLMS.name, description: LLMS.description, inputSchema: LLMS.inputSchema, annotations: LLMS.annotations, endpoint: LLMS.endpoint }], null, 2)};\n// tail $& $'\n`);
+  assert.strictEqual(inlineTools(readFileSync(PAGE_JS, "utf8"), [LLMS, AUDIT]), pageScript([LLMS, AUDIT]));
+  assert.throws(() => inlineTools("no slot here", [LLMS]), /exactly once/);
+  assert.throws(() => inlineTools("const TOOLS = [];const TOOLS = [];", [LLMS]), /exactly once/);
 });
