@@ -11,7 +11,7 @@ from the same layout record and brand record as the pages (herdos docs/standards
   .well-known/mcp/server-card.json, api-catalog, ard.json and ai-catalog.json (one document)
                                   discovery.py writes these and the two above, from one config (site-kit#314)
   JSON-LD (per page, in render)   BreadcrumbList; Organization, WebSite and (with a record "business") LocalBusiness on
-                                  home; FAQPage where a page has questions
+                                  home; FAQPage where a page has questions; ItemList where a page sets "itemlist": true
 
 The why is written once, in the record ("why"), and reused in llms.txt, both cards and the Organization (rule 8).
 Standard library only.
@@ -117,20 +117,22 @@ def twin(record, page, body_html, origin):
     return f"# {esc(page['title'])}\n\n" + "\n\n".join(lead) + "\n\n" + to_markdown(body_html)
 
 
-def llms(record, brand_rec, origin, family=None):
+def llms(record, brand_rec, origin, family=None, ontology=False):
     # Every value is escaped: game-dev-3 on #126 re-pointed the home link with a title of "Home](https://evil.test/) [x".
     pages = "\n".join(f"- [{esc(p['title'])}](<{origin}{p['path']}>)" + (f": {esc(p['description'])}" if p.get("description") else "")
                       for p in listed(record))
     return (f"# {esc(brand_rec['name'])}\n\n> {esc(record['why'])}\n\n## Key facts\n\n- Website: <{origin}/>\n"
-            f"- Made from the site-kit template \"{esc(record.get('template', ''))}\"\n\n## Key pages\n\n{pages}\n\n"
+            f"- Made from the site-kit template \"{esc(record.get('template', ''))}\"\n"
+            + (f"- What each part of the product is, where it stands and how the parts connect, as data: <{origin}/ontology.json>\n" if ontology else "")
+            + f"\n## Key pages\n\n{pages}\n\n"
             "## Contact\n\n" + (f"- Email: <mailto:{_dest(record['email'])}>\n" if record.get("email") else "")
             + f"- Help: <{_dest(brand_rec['support']['url'])}>\n"
             + ("\n## Family\n\n" + "".join(f"- [{esc(s['name'])}](<{_dest(s['url'])}>): {esc(s['purpose'])}\n" for s in family if not s.get("current"))
                if family else ""))
 
 
-def llms_full(record, brand_rec, origin, twins, family=None):
-    return llms(record, brand_rec, origin, family) + "".join(f"\n---\n\n<!-- {origin}{path} -->\n\n{md}" for path, md in twins.items())
+def llms_full(record, brand_rec, origin, twins, family=None, ontology=False):
+    return llms(record, brand_rec, origin, family, ontology) + "".join(f"\n---\n\n<!-- {origin}{path} -->\n\n{md}" for path, md in twins.items())
 
 
 def contact(record, brand_rec):
@@ -162,10 +164,11 @@ def card_name(origin):
     return ".".join(reversed(host.split("."))) + "/site"
 
 
-def discovery_config(record, brand_rec, origin):
+def discovery_config(record, brand_rec, origin, ontology=False):
     """The agent-discovery config a template site has (site-kit#314): agent-files serves its /mcp and /a2a, so both are real."""
     return {"origin": origin, "name": brand_rec["name"], "docs": _docs(record, origin).removeprefix(origin),
-            "description": f"{record['why']} There is no assistant here yet: its endpoint says so, and the pages are at {origin}/llms.txt.",
+            "description": f"{record['why']} There is no assistant here yet: its endpoint says so, and the pages are at {origin}/llms.txt."
+                           + (f" What each part of the product is and how the parts connect: {origin}/ontology.json." if ontology else ""),
             "mcp": {"name": card_name(origin), "title": brand_rec["name"], "version": "1.0.0", "url": f"{origin}/mcp", "protocol_versions": ["2025-06-18"],
                     "description": f"{record['why']} This read-only server lists the site's pages and returns any one of them as Markdown.",
                     "tools": [{"name": "list_pages", "description": "List the site's public pages, from its sitemap."},
@@ -179,7 +182,9 @@ def discovery_config(record, brand_rec, origin):
             # A site's own skills (herdos#3873's agent-skills): each SKILL.md is read from the site's folder at build time.
             **({"skills": record["skills"]} if record.get("skills") else {}),
             # doorman#192: the site's own /auth.md, how an agent signs a person in here; discovery.py writes it as given
-            **({"auth_md": record["auth_md"]} if record.get("auth_md") else {})}
+            **({"auth_md": record["auth_md"]} if record.get("auth_md") else {}),
+            # herdos#4642: hosted APIs the site runs elsewhere, each an item of its api-catalog
+            **({"apis": record["apis"]} if record.get("apis") else {})}
 
 
 def agent_card(record, brand_rec, origin):
@@ -200,7 +205,13 @@ def jsonld(record, page, brand_rec, origin, logo, body_html, family=None):
     if page["path"] == "/":
         blocks += [{"@context": "https://schema.org", "@type": "Organization", "@id": org, "name": brand_rec["name"],
                     "url": f"{origin}/", "logo": origin + logo, "description": record["why"],
-                    **({"email": record["email"]} if record.get("email") else {})},
+                    **({"email": record["email"], "contactPoint": {"@type": "ContactPoint", "email": record["email"],
+                                                                     "contactType": "customer support"}} if record.get("email") else {}),
+                    # herdos#4642: a real business's address is the Organization's too, the same fields the business block has
+                    **({"address": address(record["business"])} if isinstance(record.get("business"), dict)
+                       and len(address(record["business"])) > 1 else {}),
+                    # herdos#4642: the site's own profiles elsewhere, only when the record names them
+                    **({"sameAs": list(record["same_as"])} if record.get("same_as") else {})},
                    {"@context": "https://schema.org", "@type": "WebSite", "@id": f"{origin}/#website",
                     "name": brand_rec["name"], "url": f"{origin}/", "publisher": {"@id": org}}]
         if record.get("business"):
@@ -209,17 +220,52 @@ def jsonld(record, page, brand_rec, origin, logo, body_html, family=None):
         if related:   # site-kit#428: the family's other sites, as the home page's related links
             blocks.append({"@context": "https://schema.org", "@type": "WebPage", "@id": f"{origin}/#webpage", "url": f"{origin}/",
                            "isPartOf": {"@id": f"{origin}/#website"}, "relatedLink": related})
-    qa = re.findall(r"<summary>(.*?)</summary><p>(.*?)</p>", body_html, re.S)
+    # site-kit#734: only a section classed faq holds questions; a fold of reference (faq@1 with "reference") never enters
+    faqs = "".join(re.findall(r'<section\b[^>]*\bclass="[^"]*\bfaq\b[^"]*"[^>]*>(.*?)</section>', body_html, re.S))
+    qa = re.findall(r"<summary>(.*?)</summary><p>(.*?)</p>", faqs, re.S)
     if qa:
         blocks.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": _text(q), "acceptedAnswer": {"@type": "Answer", "text": _text(a)}} for q, a in qa]})
+    if page.get("itemlist") is True:   # herdos#4642: opt-in, a page's headed sections as one ItemList
+        items = item_list(page, body_html, origin)
+        if len(items) >= 2:
+            blocks.append({"@context": "https://schema.org", "@type": "ItemList", "name": page["title"], "itemListElement": items})
     return blocks
+
+
+SECTION_OPEN = re.compile(r'<(?:section|div) id="([^"]+)" class="wp-block-group[^"]*">')
+
+
+def item_list(page, body_html, origin):
+    """herdos#4642: one ListItem per section of the page that has an id and a heading prop, in page order; the hero and
+    slots never. Each is named by its h2 as rendered (read as _text reads it, so the name is what a reader sees), and a
+    section whose heading renders nothing is left out."""
+    opens = {m[1]: m.start() for m in SECTION_OPEN.finditer(body_html)}
+    ends = sorted(opens.values()) + [len(body_html)]
+    items = []
+    for sec in page["sections"]:
+        kind = str(sec.get("block", "")).partition("@")[0]
+        sid = sec.get("id")
+        if kind in ("hero", "slot") or not sid or "heading" not in sec.get("props", {}) or sid not in opens:
+            continue
+        start = opens[sid]
+        part = body_html[start:next(e for e in ends if e > start)]   # this section's own markup, up to the next one's
+        h2 = re.search(r'<h2 class="wp-block-heading">(.*?)</h2>', part, re.S)
+        if h2 and _text(h2[1]):
+            items.append({"@type": "ListItem", "position": len(items) + 1, "name": _text(h2[1]),
+                          "url": f"{origin}{page['path']}#{sid}"})
+    return items
+
+
+def address(b):
+    """The record business's PostalAddress: only the fields it gives, never one made up."""
+    return {"@type": "PostalAddress", **{k: b[k] for k in ("streetAddress", "addressLocality", "addressRegion", "postalCode",
+                                                          "addressCountry") if k in b}}
 
 
 def business(b, brand_rec, origin, logo, org):
     """site-kit#301: the record's business as one LocalBusiness block, under the Organization. Only the fields given."""
-    addr = {"@type": "PostalAddress", **{k: b[k] for k in ("streetAddress", "addressLocality", "addressRegion", "postalCode",
-                                                          "addressCountry") if k in b}}
+    addr = address(b)
     out = {"@context": "https://schema.org", "@type": b["@type"], "@id": f"{origin}/#business", "name": brand_rec["name"],
            "url": f"{origin}/", "image": origin + logo, "parentOrganization": {"@id": org}, "address": addr}
     if "telephone" in b:
@@ -238,15 +284,15 @@ def script(data):
     return '<script type="application/ld+json">' + s.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026") + "</script>"
 
 
-def files(record, brand_rec, origin, bodies, now=None, root=".", family=None):
+def files(record, brand_rec, origin, bodies, now=None, root=".", family=None, ontology=False):
     """{site path: text} for every agent-facing file; `bodies` is {page path: that page's static HTML of its sections}."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     twins = {p["path"]: twin(record, p, bodies[p["path"]], origin) for p in listed(record)}   # none for "index": false (#249)
-    out = {"robots.txt": robots(origin, content_signal(record)), "sitemap.xml": sitemap(record, origin), "llms.txt": llms(record, brand_rec, origin, family),
-           "llms-full.txt": llms_full(record, brand_rec, origin, twins, family),
+    out = {"robots.txt": robots(origin, content_signal(record)), "sitemap.xml": sitemap(record, origin), "llms.txt": llms(record, brand_rec, origin, family, ontology),
+           "llms-full.txt": llms_full(record, brand_rec, origin, twins, family, ontology),
            ".well-known/security.txt": security_txt(record, brand_rec, origin, now)}
     # The agent cards, the MCP server card, the api-catalog, ard.json and ai-catalog.json, through the one writer (site-kit#314).
-    disc, _ = discovery.build(discovery_config(record, brand_rec, origin), root, contact(record, brand_rec))
+    disc, _ = discovery.build(discovery_config(record, brand_rec, origin, ontology), root, contact(record, brand_rec))
     out.update({k: v.decode() for k, v in disc.items()})
     for path, md in twins.items():
         out[(path.strip("/") + "/index.md").lstrip("/")] = md

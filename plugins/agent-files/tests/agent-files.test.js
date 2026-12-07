@@ -375,3 +375,58 @@ test("site-kit#715: a twin asked for as Markdown advertises the search in its fr
   assert.ok(fm.includes(SEARCH_DOC));
   assert.equal(rank([{ path: "/a/", title: "A", text: "x" }], ["zzz"]).length, 0);
 });
+
+// An agent that asks for markdown and lands on a missing page gets a short markdown 404 that points it at llms.txt.
+const missing = (pathname, method, accept) => ctx(pathname, { method, headers: { Accept: accept } });
+const site404 = () => new Response("<!doctype html><h1>Not found</h1>", { status: 404, headers: { "Content-Type": "text/html; charset=utf-8" } });
+
+test("a 404 asked for as markdown is a markdown 404 naming llms.txt and the sitemap", async () => {
+  const res = await discoveryHeaders(missing("/no-such-page/", "GET", "text/markdown"), site404());
+  assert.equal(res.status, 404);
+  assert.equal(res.headers.get("Content-Type"), "text/markdown; charset=utf-8");
+  assert.equal(res.headers.get("Vary"), "Accept");
+  assert.equal(res.headers.get("X-Robots-Tag"), "noindex");
+  const body = await res.text();
+  assert.ok(body.length >= 20);
+  assert.match(body, /^# Page not found\n/);
+  assert.ok(body.includes("`/no-such-page/`"), body);
+  assert.ok(body.includes(`${ORIGIN}/llms.txt`), body);
+  assert.ok(body.includes(`${ORIGIN}/sitemap.xml`), body);
+  // Through onRequest too, with Vary: Accept once.
+  const via = await onRequest(ctx("/no-such-page/", { headers: { Accept: "text/markdown" } }, async () => site404()));
+  assert.equal(via.status, 404);
+  assert.equal(via.headers.get("Content-Type"), "text/markdown; charset=utf-8");
+  assert.equal(via.headers.get("Vary"), "Accept");
+});
+
+test("the markdown 404 never echoes a path that could carry markdown or a new line", async () => {
+  for (const p of ["/a](https://evil.test)/", "/x`y/", "/a*b*/", "/" + "a".repeat(300)]) {
+    const res = await discoveryHeaders(missing(p, "GET", "text/markdown"), site404());
+    const body = await res.text();
+    assert.equal(res.status, 404, p);
+    assert.ok(!body.includes("evil.test"), body);
+    assert.ok(!body.includes("`/x`y/`") && !body.includes("*b*") && !body.includes("a".repeat(300)), body);
+    assert.equal(body.split("\n").filter((l) => l.startsWith("#")).length, 1, body);
+  }
+});
+
+test("a HEAD for a missing page asked for as markdown has the markdown 404's headers and no body", async () => {
+  const res = await discoveryHeaders(missing("/gone/", "HEAD", "text/markdown"), new Response(null, { status: 404 }));
+  assert.equal(res.status, 404);
+  assert.equal(res.headers.get("Content-Type"), "text/markdown; charset=utf-8");
+  assert.equal(await res.text(), "");
+});
+
+test("a 404 asked for as HTML keeps the site's own 404 page, and a 500 asked for as markdown is passed through", async () => {
+  const page = site404();
+  const html = await discoveryHeaders(missing("/gone/", "GET", "text/html,*/*;q=0.8"), page);
+  assert.equal(html, page);
+  const none = site404();
+  assert.equal(await discoveryHeaders(ctx("/gone/"), none), none);   // no Accept at all
+  const post = site404();
+  assert.equal(await discoveryHeaders(missing("/gone/", "POST", "text/markdown"), post), post);
+  const boom = new Response("oops", { status: 500 });
+  const err = await discoveryHeaders(missing("/gone/", "GET", "text/markdown"), boom);
+  assert.equal(err, boom);
+  assert.equal(err.status, 500);
+});

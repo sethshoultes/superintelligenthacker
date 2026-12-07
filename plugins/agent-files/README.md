@@ -32,6 +32,10 @@ rules 6 and 7 (site-kit#114):
   - Every twin served on `Accept: text/markdown` opens with the `agent:` front-matter (instructions, the endpoint with
     `{query}`, `GET` and the documentation link) that advertises the search. `/mcp`'s `get_page` and `/api/page` return the
     twin without it.
+- **A markdown 404** (0.3.0). When the site answers 404 to a GET or HEAD that asks for `text/markdown`, the agent gets a short
+  `text/markdown` 404 instead of the HTML 404 page: `# Page not found`, the path it asked for (only when it is plain letters,
+  digits and path marks, in a code span), and links to the site's `/llms.txt` and `/sitemap.xml`, with `Vary: Accept` and
+  `X-Robots-Tag: noindex`. Any other error, and a 404 a browser asks for, is the site's own answer as before.
 
 The plugin only reads the site's own built files through `ASSETS`. It writes nothing and calls no other host.
 

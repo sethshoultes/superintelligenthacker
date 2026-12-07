@@ -11,6 +11,7 @@
 //                           Markdown, best first, read from its /llms-full.txt (the twins joined), so there is no second index.
 //                           The members gate drops a gated page, as it does for the twins. No query is kept or logged.
 //                           Every twin served on Accept: text/markdown opens with the agent: front-matter that advertises it.
+//   a missing page          asked for as markdown, a short markdown 404 naming /llms.txt and /sitemap.xml (discoveryHeaders)
 //
 //   /.well-known/api-catalog  served as application/linkset+json with its Link (RFC 9727), and the home page carries the
 //                           discovery Link header when the site has that catalog (site-kit#317: the kit is the host)
@@ -338,10 +339,27 @@ export async function agentFiles(context, opts = {}) {
   return null;
 }
 
+// A path safe to show inside a code span: letters, digits and the URL's own path marks, never a backtick, bracket, star or
+// new line, so it can't make a link or a heading. Anything else is left out.
+const SHOWN_PATH = /^\/[A-Za-z0-9\/._~%-]{0,199}$/;
+
+/** A missing page asked for as markdown (GET or HEAD): a short markdown 404 that names the site's page list and sitemap, so an
+ *  agent knows where to look. null for anything else, so the site's own 404 page is served as before. */
+export function notFound(request, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  if (!wantsMarkdown(request.headers.get("Accept") || "")) return null;
+  const where = SHOWN_PATH.test(url.pathname) ? `\`${url.pathname}\`` : "that address";
+  const body = `# Page not found\n\nThere is no page at ${where} on this site. Its pages are listed at ${url.origin}/llms.txt, ` +
+    `and its sitemap is at ${url.origin}/sitemap.xml.\n`;
+  return new Response(request.method === "HEAD" ? null : body, { status: 404, headers: {
+    "Content-Type": MD_TYPE, Vary: "Accept", "X-Robots-Tag": "noindex" } });
+}
+
 /** `res` with the discovery headers: the api-catalog's own type and Link, the AI Catalog's type and CORS, and the home
  *  page's Link, only when the site publishes its catalog (a site lists only what it has). */
 export async function discoveryHeaders(context, res) {
   const url = new URL(context.request.url);
+  if (res.status === 404) return notFound(context.request, url) ?? res;
   if (!res.ok) return res;
   if (url.pathname === "/.well-known/api-catalog") {
     const out = new Response(res.body, res);

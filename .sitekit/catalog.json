@@ -62,7 +62,7 @@
         }
       },
       "readme": "plugins/address-intake/README.md",
-      "hash": "561c5a8c98515eb580d9b15aedda5ddc92b71c0a2c3d2340f4e7005a94e97316",
+      "hash": "7f9f642a96c3ce1e160b7cb00a7a23e06995cdfcfde3de503b2db6aaf5cf36e8",
       "used_by": {}
     },
     {
@@ -115,7 +115,7 @@
         }
       },
       "readme": "plugins/adventure/README.md",
-      "hash": "4150da47b8bb3528172b1b0f40ed9b4c35db263030b021d9bddefd6e9419f4c0",
+      "hash": "95ab498a92df819c6ecd0a476746799ed8028f4929c6513ad1772d594f3ee000",
       "used_by": {
         "foo": {
           "version": "0.1.6",
@@ -210,7 +210,7 @@
     },
     {
       "name": "agent-files",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "about": "What an agent reads on a Pages site (herdos public-site rules 6 and 7): a markdown twin of every page, built after the site's build and served on Accept: text/markdown; the agent card's /a2a endpoint, which refuses plainly until the site has chat; a read-only MCP at /mcp that lists the sitemap's pages and returns one page's twin; and a search of the site's own pages at /.well-known/search, read from its llms-full.txt and advertised in each twin's agent: front-matter. Public pages only, no auth, no writes. The site writes its own agent-card.json and mcp.json, with the MCP server card, api-catalog, skills index, ard.json and ai-catalog.json, through site-templates' discovery.py (site-kit#314).",
       "hooks": [],
       "filters": [],
@@ -218,58 +218,62 @@
       "assets": [],
       "settings": {},
       "readme": "plugins/agent-files/README.md",
-      "hash": "5e5fa27d298951b198c7ade34dc265a1ef86a5d390bab9429fa4c67f85d1c92e",
+      "hash": "2ab93a28729f4b056df494aced78e4efeb60c2f1915f1adce8ec4a07bb912587",
       "used_by": {
+        "ai-with-me": {
+          "version": "0.3.0",
+          "current": true
+        },
         "fartranker": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "foo": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "foo-customer": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "key": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "mywebsitememory": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "redrockmqg": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "sethshoultes-com": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "smores": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "stampwithshelly": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "superintelligentfamily": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "superintelligenthacker": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "swsmanagementservices": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "trenzbarbershop": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         }
       }
@@ -309,7 +313,7 @@
         }
       },
       "readme": "plugins/card-gallery/README.md",
-      "hash": "d2a86742e109cbe637cb92407395d7475e1c5ad804b09e2891e7349b179bd9d3",
+      "hash": "15e3e3a9ca4e4d9d5fc8bc95d6cc2c32160e116a5ac73361c5edd1486f863b0d",
       "used_by": {
         "foo": {
           "version": "0.1.0",
@@ -461,7 +465,7 @@
         }
       },
       "readme": "plugins/event-wall/README.md",
-      "hash": "bc32098fe5dfe5494b2de7d5247f04338f1a1c5f2087c1c61bba41d975ba3d4f",
+      "hash": "efd3da3666917b45b8f53c42337980d03cd3c6791be7a58e5ed05ba63481db10",
       "used_by": {}
     },
     {
@@ -616,7 +620,7 @@
         }
       },
       "readme": "plugins/hero-character/README.md",
-      "hash": "9728001bbf9de6277279c65e1bae717ffd90ac196ae316129fb410184372cacd",
+      "hash": "cd519ad898993f95ab459a9f21f7a1b370b5581874fae3a9a4fc55efe4c75245",
       "used_by": {
         "foo": {
           "version": "0.4.0",
@@ -684,7 +688,7 @@
         }
       },
       "readme": "plugins/hero-scenes/README.md",
-      "hash": "ab1e40d40fb42eb9a98195e76f2aebf09625f333fd9699162982cfaeb382a7b7",
+      "hash": "32ba9db705f845ea08fb93ba5f71059d8cfb6fbbb9fc62e2454f0f21e3ef433b",
       "used_by": {
         "sethshoultes-com": {
           "version": "0.1.1",
@@ -715,7 +719,7 @@
         }
       },
       "readme": "plugins/link-rotator/README.md",
-      "hash": "09850a2b4aa892059937b47626b394811f560b2abd4835f5da977a98c987eaef",
+      "hash": "b7635ed4bc0bce4d98054b70f0f4817c078e4e6ed38962315c44d4411f196274",
       "used_by": {
         "smores": {
           "version": "0.1.1",
@@ -799,7 +803,7 @@
         }
       },
       "readme": "plugins/map/README.md",
-      "hash": "2d8d86738c5719739051298eaa84c792ad3230310f829cddd919ea74162482ed",
+      "hash": "f2b3c0cf2ac1b8c3c7401c8124a4838e8e099383663fd5249f20677ee6f086c5",
       "used_by": {
         "smores": {
           "version": "0.3.5",
@@ -895,7 +899,7 @@
         }
       },
       "readme": "plugins/monthly-edition/README.md",
-      "hash": "5795fbd6c8c87143995ea88d35e8a583f3bf4966a7eb70c341b1ce91ac0fee02",
+      "hash": "b0eb70e9865a3c16c656647cfcc7c0569135f17cd01f92b17263290d0bfb9cea",
       "used_by": {
         "foo": {
           "version": "0.4.1",
@@ -948,7 +952,7 @@
         }
       },
       "readme": "plugins/official-embed/README.md",
-      "hash": "e88ad17066e0c6d91286f4b4b2d6f06788c445092bedc0ed139f816faecccc26",
+      "hash": "72c9e33f08f6071b686e3ffe004cbf1a294ad9f1bdcd05f574a8c516f5f254e1",
       "used_by": {
         "key": {
           "version": "0.2.0",
@@ -1036,7 +1040,7 @@
         }
       },
       "readme": "plugins/paypal-button/README.md",
-      "hash": "ffc454220ccad086c44ed4a7dd24eb688631cab35821b3d24c7ffb84b4e9071f",
+      "hash": "69575e9aeb09d67df0ef05f3d56e7ffd107d1cedebe773adc2c6c49728c8fba9",
       "used_by": {
         "redrockmqg": {
           "version": "0.4.1",
@@ -1077,7 +1081,7 @@
         }
       },
       "readme": "plugins/post-nav/README.md",
-      "hash": "a7e67b5d44abf89080b1954eb14f3dd4b771e6462d417a1b2f4fba3a2b535207",
+      "hash": "cf0dfb9f79324467c04059896dcdbeded02d4659b41ec0d96c79a5544d8065a5",
       "used_by": {
         "foo": {
           "version": "0.2.0",
@@ -1124,8 +1128,12 @@
         }
       },
       "readme": "plugins/posthog/README.md",
-      "hash": "4cdfbb50fad500e3ff47b78445195b37f7eabe814fe588a8709887a022cd6e43",
+      "hash": "f1d95050c8ec433954507b8b94581b2a17e4d7c51ae8d9ec2fad0a53fbff7899",
       "used_by": {
+        "ai-with-me": {
+          "version": "0.1.1",
+          "current": true
+        },
         "mywebsitememory": {
           "version": "0.1.1",
           "current": true
@@ -1167,8 +1175,12 @@
         }
       },
       "readme": "plugins/preview-feedback/README.md",
-      "hash": "736d0c9121699e5cedb36e61196bd9bfbd3d3dfd8e3d03e8370aa2ae4a75ce31",
+      "hash": "f4ce3065793907150016d55d69db34d3c1f840369f7f4df969957af3d63cdf3b",
       "used_by": {
+        "ai-with-me": {
+          "version": "0.20.3",
+          "current": true
+        },
         "diecaststuntdad": {
           "version": "0.20.3",
           "current": true
@@ -1252,7 +1264,7 @@
         }
       },
       "readme": "plugins/quickfind/README.md",
-      "hash": "3e22a5fff9ce82f9553a18befbbef9d2289995aa1ebb49d24d0ef87796c78461",
+      "hash": "446eb650fb8b243eddc64511b15cd10fd35a743c653fddabe3d939d75f485236",
       "used_by": {
         "smores": {
           "version": "0.1.2",
@@ -1287,7 +1299,7 @@
         }
       },
       "readme": "plugins/radar/README.md",
-      "hash": "5aabbd2b6da59b12066ce37e8de6c425117b3abcf9a778e03a0faf327a684c52",
+      "hash": "f6febdd6065ce06755cd3369c24e31f6a16242effbdcc538606b9fb476cf88e1",
       "used_by": {
         "diecaststuntdad": {
           "version": "0.3.0",
@@ -1327,6 +1339,29 @@
         },
         "trenzbarbershop": {
           "version": "0.3.0",
+          "current": true
+        }
+      }
+    },
+    {
+      "name": "redirects",
+      "version": "0.1.0",
+      "about": "A site's own fixed redirects, answered from the edge plugin chain, for a Pages site whose _middleware serves every request (there Cloudflare never applies _redirects). Each rule sends one exact path on the site to an https address with a 301, 302, 307 or 308, and can pass the query string on. GET and HEAD only; any other path or method goes on to the page untouched. The rules are checked at build time and nothing is logged, counted or stored.",
+      "hooks": [],
+      "filters": [],
+      "edge": true,
+      "assets": [],
+      "settings": {
+        "rules": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "readme": "plugins/redirects/README.md",
+      "hash": "56247130df37454a4701403ad5238d7fb4baae5c3d4b6d309b9e0c1ee41fe517",
+      "used_by": {
+        "ai-with-me": {
+          "version": "0.1.0",
           "current": true
         }
       }
@@ -1387,7 +1422,7 @@
         }
       },
       "readme": "plugins/series/README.md",
-      "hash": "4906ae1604952ff7b915fee1474e00255c6acb1ec03318a099f3bcd7e055b052",
+      "hash": "722d40c84cc123912522d9599817da56e8f2efd601fa362b901e8a37fa9b9869",
       "used_by": {
         "foo": {
           "version": "0.2.0",
@@ -1486,7 +1521,7 @@
         }
       },
       "readme": "plugins/talk/README.md",
-      "hash": "88a46f4f502adc399be2503eb463a411b98a22f68a2a5c7bcc5bae6c6a7b2fe4",
+      "hash": "cb45a2133d27b2ffbbc9b4a17ebf2a73ea279c635934c5e805a37d45c8c4b026",
       "used_by": {
         "smores": {
           "version": "0.5.9",
@@ -1515,7 +1550,7 @@
         }
       },
       "readme": "plugins/theme-picker/README.md",
-      "hash": "1740eeec18b426ad893ca32f21bbeff68eade738b5821557b4923b0f800de516",
+      "hash": "ada54f2e6f8592e7d5a04d69cc4db7a87079e41c5ea2b353d1e8a355c6f38146",
       "used_by": {
         "foo": {
           "version": "0.2.0",
@@ -1599,7 +1634,7 @@
         }
       },
       "readme": "plugins/time-of-day/README.md",
-      "hash": "f203ba3f503a1f2cfc80851379138543d3a67926f5963112bd23bc1ed43eba42",
+      "hash": "516cb5856ccc22b672df1a50fe2b6badcb9766b324247ff728b765fe71b9482a",
       "used_by": {
         "foo": {
           "version": "0.1.1",
@@ -1617,8 +1652,8 @@
     },
     {
       "name": "waitlist",
-      "version": "0.1.0",
-      "about": "A waitlist sign-up form that works with no JavaScript: a person leaves an email address and, if they like, their site's address, and the site keeps them in its own Cloudflare D1 database. Each sign-up is kept only after Cloudflare Turnstile says a person sent it from this site. A new address, an address already on the list and a bot that fills the hidden trap field all get the same thank-you page, so the form never tells anyone who is on the list. Nothing a person types is ever logged or put in a page address. Holds no key: only the name of the setting that holds the Turnstile secret.",
+      "version": "0.3.0",
+      "about": "A waitlist sign-up form that works with no JavaScript: a person leaves an email address and, if they like, their site's address, and the site keeps them in its own Cloudflare D1 database. Each sign-up is kept only after Cloudflare Turnstile says a person sent it from this site. A new address, an address already on the list and a bot that fills the hidden trap field all get the same thank-you page, so the form never tells anyone who is on the list. Nothing a person types is ever logged or put in a page address. Holds no key: only the name of the setting that holds the Turnstile secret. Since 0.2.0 a site-templates page can show the form from a slot, every word from the site's own config. Since 0.3.0 a new sign-up can get one welcome email through Resend, every word from the site's settings, with no images, links or tracking.",
       "hooks": [],
       "filters": [],
       "edge": true,
@@ -1654,15 +1689,47 @@
         "table": {
           "type": "string",
           "default": "waitlist"
+        },
+        "welcome_from": {
+          "type": "string"
+        },
+        "welcome_reply_to": {
+          "type": "string"
+        },
+        "welcome_subject": {
+          "type": "string"
+        },
+        "welcome_text": {
+          "type": "string"
+        },
+        "welcome_html": {
+          "type": "string"
+        },
+        "welcome_key_var": {
+          "type": "string",
+          "default": "RESEND_API_KEY"
+        },
+        "welcome_daily_cap": {
+          "type": "integer",
+          "default": 5
+        },
+        "welcome_site_cap": {
+          "type": "integer",
+          "default": 200
         }
       },
       "readme": "plugins/waitlist/README.md",
-      "hash": "cf4e33cd48dad7db6371461c36db475f32a504fa61fdca3625526631df920de8",
-      "used_by": {}
+      "hash": "0ad8ae8cc944d5a8007698709e73ef6a89001cc5f7ac10c0f5961a188c078ea1",
+      "used_by": {
+        "ai-with-me": {
+          "version": "0.3.0",
+          "current": true
+        }
+      }
     },
     {
       "name": "webmcp",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "about": "A site's real tools, registered with the browser's WebMCP API (document.modelContext.registerTool) so an agent in the browser can call them. Each tool posts its input as JSON to the endpoint its form already uses and returns the answer as text content. Only where the browser has the API: no polyfill, nothing new server-side. The tools come from a webmcp block in the site's agent config (the file discovery.py reads); a build step after the site's build writes the one script with the tools inlined and adds it to the pages the block names. Every tool carries annotations (readOnlyHint for a reader, consequentialHint for one that writes or sends), and the site's Chrome origin-trial token from the same block goes in a meta tag, so ordinary Chrome 149+ lists the tools. A tool with no endpoint, name, description, object inputSchema or honest annotations, or an endpoint that does not answer, stops the build; a missing token is a warning.",
       "hooks": [],
       "filters": [],
@@ -1674,34 +1741,34 @@
         }
       },
       "readme": "plugins/webmcp/README.md",
-      "hash": "5dd7aa4e115cf036ce75fcdbf49ccabcbd4bb70b038ea2e3e6fd86a6952cd1d7",
+      "hash": "bb5573ff7743a7aed2feda5a00542ae21b4b7ea6de633a1731e6b00c5769b6dc",
       "used_by": {
         "foo": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "key": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "mywebsitememory": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "sethshoultes-com": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "stampwithshelly": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "superintelligentfamily": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         },
         "superintelligenthacker": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         }
       }
@@ -1728,7 +1795,7 @@
     },
     {
       "name": "site-templates",
-      "description": "Build a site from a template, a layout record of blocks made only of WordPress core-block parts, checked whole by layout.py, so one source renders as a static site and exports as a block theme. Includes a design gallery (site-kit#387): candidate homepages at /designs/, hidden from search, and the owner's pick through the site agent (promote-page). A brand's looks give the site a style switch through theme-picker, the plugin Foo's era picker uses (site-kit#413). A site's own events (site-kit#532) become /events/, a page per event and a month calendar from its data/events.json, in each venue's time zone, with a hand-off to its ticket host and a demo-only guard that keeps a test site's pretend events out of search. A docs page may carry figures (site-kit#516): a WebP under /docs-img/ with required alt text, sized and lazy-loaded.",
+      "description": "Build a site from a template, a layout record of blocks made only of WordPress core-block parts, checked whole by layout.py, so one source renders as a static site and exports as a block theme. Includes a design gallery (site-kit#387): candidate homepages at /designs/, hidden from search, and the owner's pick through the site agent (promote-page). A brand's looks give the site a style switch through theme-picker, the plugin Foo's era picker uses (site-kit#413). A site's own events (site-kit#532) become /events/, a page per event and a month calendar from its data/events.json, in each venue's time zone, with a hand-off to its ticket host and a demo-only guard that keeps a test site's pretend events out of search. A docs page may carry figures (site-kit#516): a WebP under /docs-img/ with required alt text, sized and lazy-loaded. The docs can also come from a KB-format source (site-kit#746): its public pages, shelved by topic, with tables, code blocks and sibling links. A KB may carry ontology.json (site-kit#757), the product's map for agents: served at /ontology.json, named in llms.txt and the agent card, its page and map made from it at build, every code_ref checked at sync.",
       "scope": "shared",
       "path": "skills/site-templates/SKILL.md"
     },
@@ -2031,6 +2098,33 @@
     }
   },
   "sites": {
+    "ai-with-me": {
+      "repo": "sethshoultes/ai-with-me-site",
+      "plugins": {
+        "agent-files": "0.3.0",
+        "posthog": "0.1.1",
+        "preview-feedback": "0.20.3",
+        "redirects": "0.1.0",
+        "waitlist": "0.3.0"
+      },
+      "baseline": {
+        "plugins": [],
+        "functions": [],
+        "page_types": []
+      },
+      "approved": [
+        {
+          "ref": "site-kit#114",
+          "kind": "function",
+          "name": "functions/_middleware.js"
+        }
+      ],
+      "studio": {
+        "platform": "sws",
+        "live": "https://ai-with-me.com",
+        "pagesProject": "ai-with-me"
+      }
+    },
     "diecaststuntdad": {
       "repo": "sethshoultes/diecaststuntdad-site",
       "plugins": {
@@ -2059,7 +2153,7 @@
       "repo": "sethshoultes/fartranker-site",
       "plugins": {
         "radar": "0.3.0",
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "preview-feedback": "0.20.3"
       },
       "baseline": {
@@ -2088,7 +2182,7 @@
     "foo": {
       "repo": "sethshoultes/superintelligentfoo",
       "plugins": {
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "adventure": "0.1.6",
         "card-gallery": "0.1.0",
         "radar": "0.3.0",
@@ -2099,7 +2193,7 @@
         "series": "0.2.0",
         "theme-picker": "0.2.0",
         "time-of-day": "0.1.1",
-        "webmcp": "0.2.0"
+        "webmcp": "0.3.0"
       },
       "baseline": {
         "plugins": [],
@@ -2132,7 +2226,7 @@
       ],
       "plugins": {
         "radar": "0.3.0",
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "preview-feedback": "0.20.3"
       },
       "baseline": {
@@ -2152,7 +2246,7 @@
       "repo": "sethshoultes/key-site",
       "plugins": {
         "radar": "0.3.0",
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "theme-picker": "0.2.0",
         "members": "0.4.0",
         "scoreboard": "0.1.1",
@@ -2163,7 +2257,7 @@
         "adventure": "0.1.6",
         "official-embed": "0.2.0",
         "preview-feedback": "0.20.3",
-        "webmcp": "0.2.0"
+        "webmcp": "0.3.0"
       },
       "baseline": {
         "plugins": [],
@@ -2193,7 +2287,7 @@
       "repo": "sethshoultes/mywebsitememory",
       "plugins": {
         "posthog": "0.1.1",
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "hero-character": "0.4.0",
         "monthly-edition": "0.4.1",
         "theme-picker": "0.2.0",
@@ -2201,7 +2295,7 @@
         "adventure": "0.1.6",
         "official-embed": "0.2.0",
         "preview-feedback": "0.20.3",
-        "webmcp": "0.2.0"
+        "webmcp": "0.3.0"
       },
       "baseline": {
         "plugins": [],
@@ -2230,7 +2324,7 @@
       "repo": "sethshoultes/redrockmqg-site",
       "plugins": {
         "radar": "0.3.0",
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "members": "0.4.0",
         "forms": "0.2.0",
         "dues-admin": "0.2.0",
@@ -2260,10 +2354,10 @@
       "repo": "sethshoultes/sethshoultes.github.io",
       "plugins": {
         "radar": "0.3.0",
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "hero-scenes": "0.1.1",
         "sitemap-check": "0.1.0",
-        "webmcp": "0.2.0",
+        "webmcp": "0.3.0",
         "preview-feedback": "0.20.3"
       },
       "baseline": {
@@ -2287,7 +2381,7 @@
     "smores": {
       "repo": "sethshoultes/garage-door-smores",
       "plugins": {
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "content-blocks": "0.2.1",
         "link-rotator": "0.1.1",
         "location-picker": "1.0.3",
@@ -2340,10 +2434,10 @@
       "repo": "sethshoultes/stampwithshelly",
       "plugins": {
         "radar": "0.3.0",
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "members": "0.4.0",
         "preview-feedback": "0.20.3",
-        "webmcp": "0.2.0",
+        "webmcp": "0.3.0",
         "posthog": "0.1.1"
       },
       "baseline": {
@@ -2367,9 +2461,9 @@
     "superintelligentfamily": {
       "repo": "sethshoultes/superintelligentfamily",
       "plugins": {
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "preview-feedback": "0.20.3",
-        "webmcp": "0.2.0"
+        "webmcp": "0.3.0"
       },
       "baseline": {
         "plugins": [],
@@ -2392,10 +2486,10 @@
     "superintelligenthacker": {
       "repo": "sethshoultes/superintelligenthacker",
       "plugins": {
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "official-embed": "0.2.0",
         "preview-feedback": "0.20.3",
-        "webmcp": "0.2.0"
+        "webmcp": "0.3.0"
       },
       "baseline": {
         "plugins": [],
@@ -2418,7 +2512,7 @@
     "swsmanagementservices": {
       "repo": "sethshoultes/swsmanagementservices-site",
       "plugins": {
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "posthog": "0.1.1",
         "preview-feedback": "0.20.3"
       },
@@ -2444,7 +2538,7 @@
       "repo": "sethshoultes/trenzbarbershop",
       "plugins": {
         "radar": "0.3.0",
-        "agent-files": "0.2.0",
+        "agent-files": "0.3.0",
         "map": "0.3.5",
         "preview-feedback": "0.20.3"
       },

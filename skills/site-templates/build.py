@@ -119,7 +119,8 @@ def build(record, brand_rec, origin, out, root=".", publish=False, assets=None, 
     for path, extra_html in added.items():
         bodies[path] = blog.place(bodies[path], extra_html, len(bodies[path]))
     try:
-        extra = agents.files(record, brand_rec, origin, bodies, now=at, root=root, family=fam)   # one clock: security.txt's Expires too
+        extra = agents.files(record, brand_rec, origin, bodies, now=at, root=root, family=fam,
+                             ontology=bool(library and library.get("ontology")))   # site-kit#757   # one clock: security.txt's Expires too
     except ValueError as e:   # a skill's SKILL.md that is missing, a link, or outside the site's folder
         raise layout.LayoutError(f"the record's skills can't be published, so nothing was built: {e}") from None
     # Every page's head names the catalog at both its paths when the build writes it (herdos#3873).

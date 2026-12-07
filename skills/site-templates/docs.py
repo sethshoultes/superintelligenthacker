@@ -17,6 +17,18 @@ Key is first (sethshoultes/doorman's docs/help); Foo and MyWebsiteMemory use it 
 The Markdown is the product's, read as data: every character of text is escaped, and only headings (## and ###),
 paragraphs, lists, **strong**, *em*, `code` and [links](...) are made (no _em_, so a snake_case word stays as it is). A link's target must be http, https, mailto or
 this site's own path, or the build stops on that doc. A site with no .sitekit/docs.json builds as before. Standard library only.
+
+A KB source (site-kit#746): "format": "kb" in the config, with "shelf_by_topic": [{"topic", "shelf"}] (in order, the first
+rule whose topic the page has wins), "default_shelf" (for a page no rule shelves) and an optional "skip": [slug] (pages the
+site leaves out). The front matter is the KB's: title, summary (the hint, up to 200 characters), page_level, topics ([a, b]),
+sources ("  - x" lines), reviewed (the updated day) and status, with covers and screens optional; no features.json. Only
+page_level: public pages that are not skipped are rendered; the others are left out, never an error. A first "# <title>" line
+equal to the title is dropped. A link to a sibling, x.md or x.md#frag, goes to /docs/x/ when x is rendered, is its label as
+text when x is skipped, and stops the build otherwise. A simple pipe table (header, --- row, body rows) is an escaped table,
+and a ``` fence an escaped code block (no marks inside), inside the list item it is indented under, the list going on after
+it; an unclosed fence stops the build. A config with no "format" builds byte for byte as before.
+A KB may also carry ontology.json (site-kit#757, ontology.py): it makes its own page, is served at /ontology.json, and
+every code_ref in it must be in the lock's code_refs, checked by docs_sync at sync.
 """
 import datetime
 import hashlib
@@ -25,6 +37,7 @@ import pathlib
 import re
 
 import layout
+import ontology
 import serialize
 
 CONFIG = ".sitekit/docs.json"
@@ -43,6 +56,12 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
           "December")   # fixed, not %B: the build machine's locale never changes a page
 FIELDS = ("title", "shelf", "hint", "covers", "screens", "updated")
 HERO_FIELDS = ("hero_image", "hero_alt", "hero_caption")   # optional (site-kit#516, #519): the page's hero art, its alt, its caption
+KB_FIELDS = ("title", "summary", "page_level", "topics", "sources", "reviewed", "status")   # site-kit#746
+KB_OPTIONAL = ("covers", "screens")
+KB_CONFIG = {"source", "title", "shelves", "format", "shelf_by_topic", "default_shelf"}   # and "skip", optional
+SIBLING = re.compile(r"([a-z0-9][a-z0-9-]{0,63})\.md(#[A-Za-z0-9_-]+)?\Z")
+FENCE = re.compile(r"( {0,3})```[A-Za-z0-9_+-]*\Z")
+TABLE_RULE = re.compile(r"\|(?: *:?-+:? *\|)+\Z")
 FIGURE = re.compile(r'!\[([^\]]*)\]\((/docs-img/[a-z0-9][a-z0-9-]{0,63}\.webp)(?: "([^"]*)")?\)')
 
 
@@ -79,12 +98,7 @@ def front_matter(name, text):
     for k in FIELDS:
         if not f.get(k):
             raise layout.LayoutError(f"{name}: {k} is missing")
-    try:
-        if not DATE.fullmatch(f["updated"]):
-            raise ValueError
-        datetime.date.fromisoformat(f["updated"])   # 2026-13-45 and 2026-02-30 are no day (maint-review on #505)
-    except ValueError:
-        raise layout.LayoutError(f"{name}: updated must be a date, like 2026-11-19") from None
+    check_day(name, "updated", f["updated"])
     if len(f["hint"]) > 140:
         raise layout.LayoutError(f"{name}: the hint is over 140 characters")
     slug = pathlib.PurePosixPath(name).stem
@@ -95,6 +109,54 @@ def front_matter(name, text):
             raise layout.LayoutError(f"{name}: hero_image must be /img/hero/docs-{slug}.webp")
         if len(f["hero_alt"]) > 160 or len(f.get("hero_caption", "")) > 120:
             raise layout.LayoutError(f"{name}: hero_alt is at most 160 characters and hero_caption at most 120")
+    return f, text[m.end():].strip()
+
+
+def check_day(name, key, value):
+    try:
+        if not DATE.fullmatch(value):
+            raise ValueError
+        datetime.date.fromisoformat(value)   # 2026-13-45 and 2026-02-30 are no day (maint-review on #505)
+    except ValueError:
+        raise layout.LayoutError(f"{name}: {key} must be a date, like 2026-11-19") from None
+
+
+def kb_front_matter(name, text):
+    """(fields, body) from a KB page (site-kit#746): each of KB_FIELDS once, KB_OPTIONAL allowed, nothing else; topics a
+    [a, b] list of slugs, sources a list of "  - x" lines, reviewed a date and the summary up to 200 characters."""
+    m = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    if not m:
+        raise layout.LayoutError(f"{name}: no front matter")
+    f, last = {}, None
+    for line in m.group(1).split("\n"):
+        item = re.fullmatch(r"  - (\S.*)", line)
+        if item and last == "sources":
+            f["sources"].append(item.group(1))
+            continue
+        kv = re.fullmatch(r"([a-z_]+):(?: (.*))?", line)
+        if not kv:
+            raise layout.LayoutError(f"{name}: not a front-matter line: {line!r}")
+        k, v = kv.group(1), (kv.group(2) or "").strip()
+        if k in f:
+            raise layout.LayoutError(f"{name}: {k} is repeated")
+        if k not in KB_FIELDS + KB_OPTIONAL:
+            raise layout.LayoutError(f"{name}: unknown key {k}")
+        if k == "sources":
+            if v:
+                raise layout.LayoutError(f'{name}: sources is a list of "  - x" lines')
+            v = []
+        elif k == "topics":
+            t = re.fullmatch(r"\[(.*)\]", v)
+            v = [x.strip() for x in t.group(1).split(",")] if t else []
+            if not (v and all(SLUG.fullmatch(x) for x in v)):
+                raise layout.LayoutError(f"{name}: topics is a list of slugs, like [memory, notes]")
+        f[k], last = v, k
+    for k in KB_FIELDS:
+        if not f.get(k):
+            raise layout.LayoutError(f"{name}: {k} is missing")
+    check_day(name, "reviewed", f["reviewed"])
+    if len(f["summary"]) > 200:
+        raise layout.LayoutError(f"{name}: the summary is over 200 characters")
     return f, text[m.end():].strip()
 
 
@@ -133,8 +195,12 @@ def load(root):
     src, shelves = cfg.get("source"), cfg.get("shelves")
     if source_problem(src):
         raise layout.LayoutError(f"{CONFIG}: {source_problem(src)}")
+    kb = "format" in cfg   # site-kit#746
+    if kb and (cfg["format"] != "kb" or set(cfg) - {"skip"} != KB_CONFIG):
+        raise layout.LayoutError(f'{CONFIG}: "format": "kb" goes with "shelf_by_topic": [{{"topic", "shelf"}}], "default_shelf" '
+                                 'and an optional "skip": [slug]')
     if not (isinstance(cfg.get("title"), str) and cfg["title"].strip()
-            and isinstance(shelves, list) and shelves and set(cfg) == {"source", "title", "shelves"}):
+            and isinstance(shelves, list) and shelves and (kb or set(cfg) == {"source", "title", "shelves"})):
         raise layout.LayoutError(f'{CONFIG} must be {{"source": {{"repo", "path", "commit": 40 hex}}, "title", "shelves": [...]}}')
     keys = []
     for s in shelves:
@@ -142,6 +208,15 @@ def load(root):
                 and s["title"].strip()) or s["key"] in keys:
             raise layout.LayoutError(f'{CONFIG}: each shelf is {{"key": a slug, "title": text}}, each key once')
         keys.append(s["key"])
+    if kb:
+        rules, skip = cfg["shelf_by_topic"], cfg.get("skip", [])
+        if not (isinstance(rules, list) and all(isinstance(r, dict) and set(r) == {"topic", "shelf"} and isinstance(r["topic"], str)
+                                                and SLUG.fullmatch(r["topic"]) and r["shelf"] in keys for r in rules)
+                and cfg["default_shelf"] in keys):
+            raise layout.LayoutError(f'{CONFIG}: each of shelf_by_topic is {{"topic": a slug, "shelf": a shelf key}}, and '
+                                     'default_shelf is a shelf key')
+        if not (isinstance(skip, list) and all(isinstance(x, str) and SLUG.fullmatch(x) for x in skip) and len(set(skip)) == len(skip)):
+            raise layout.LayoutError(f"{CONFIG}: skip is a list of page slugs, each once")
     if not (root / LOCK).is_file():
         raise layout.LayoutError(f"{CONFIG} names docs, but {LOCK} is missing: run scripts/docs_sync.py sync")
     lock = strict(LOCK, (root / LOCK).read_text(encoding="utf-8"))
@@ -154,16 +229,28 @@ def load(root):
     for name, digest in lock["files"].items():
         if hashlib.sha256((folder / name).read_bytes()).hexdigest() != digest:
             raise layout.LayoutError(f"{DIR}/{name} differs from {LOCK}: docs are changed in the product's repo, then synced")
-    if "features.json" not in lock["files"]:
+    if kb:
+        reg = None
+        for x in skip:
+            if f"{x}.md" not in lock["files"]:
+                raise layout.LayoutError(f"{CONFIG}: skip names {x}, which is not a page in {DIR}")
+    elif "features.json" not in lock["files"]:
         raise layout.LayoutError(f"{DIR}/features.json, the product's feature registry, is missing")
-    reg = strict(f"{DIR}/features.json", (folder / "features.json").read_text(encoding="utf-8")).get("features")
-    if not (isinstance(reg, dict) and reg and all(KEY.fullmatch(k) and isinstance(v, str) and v.strip() for k, v in reg.items())):
-        raise layout.LayoutError(f'{DIR}/features.json must be {{"features": {{feature id: what it is}}}}')
-    docs = []
+    else:
+        reg = strict(f"{DIR}/features.json", (folder / "features.json").read_text(encoding="utf-8")).get("features")
+        if not (isinstance(reg, dict) and reg and all(KEY.fullmatch(k) and isinstance(v, str) and v.strip() for k, v in reg.items())):
+            raise layout.LayoutError(f'{DIR}/features.json must be {{"features": {{feature id: what it is}}}}')
+    docs, pages = [], {}
     for name in sorted(n for n in lock["files"] if n.endswith(".md")):
         slug = name[:-3]
         if not SLUG.fullmatch(slug):
             raise layout.LayoutError(f"{DIR}/{name}: the file name is not a slug")
+        if kb:
+            if slug not in skip:
+                f, body = kb_front_matter(f"{DIR}/{name}", (folder / name).read_text(encoding="utf-8"))
+                if f["page_level"] == "public":
+                    pages[slug] = (name, f, body)
+            continue
         f, body = front_matter(f"{DIR}/{name}", (folder / name).read_text(encoding="utf-8"))
         if f["shelf"] not in keys:
             raise layout.LayoutError(f"{DIR}/{name}: shelf {f['shelf']} is not one of {CONFIG}'s shelves")
@@ -172,25 +259,60 @@ def load(root):
         docs.append({"slug": slug, **{k: f[k] for k in ("title", "shelf", "hint", "covers", "updated")},
                      "hero": {k[5:]: f[k] for k in HERO_FIELDS if k in f} or None,
                      "html": render(f"{DIR}/{name}", body), "text": words(body)})
+    kb_links = {"docs": set(pages), "skip": set(skip)} if kb else None
+    for slug, (name, f, body) in pages.items():
+        first, _, rest = body.partition("\n")
+        if first.rstrip() == f"# {f['title']}":
+            body = rest.strip()
+        shelf = next((r["shelf"] for r in rules if r["topic"] in f["topics"]), cfg["default_shelf"])
+        docs.append({"slug": slug, "title": f["title"], "shelf": shelf, "hint": f["summary"], "covers": f.get("covers"),
+                     "updated": f["reviewed"], "hero": None, "html": render(f"{DIR}/{name}", body, kb_links),
+                     "text": words(body, kb=True)})
+    onto = None
+    if ontology.FILE in lock["files"]:   # site-kit#757: the KB's ontology, its page made from it, its code_refs checked at sync
+        if not kb:
+            raise layout.LayoutError(f"{DIR}/{ontology.FILE}: only a KB source carries an ontology")
+        raw = (folder / ontology.FILE).read_text(encoding="utf-8")
+        onto = ontology.check(strict(f"{DIR}/{ontology.FILE}", raw))
+        if ontology.owner_problem(onto, src["repo"]):
+            raise layout.LayoutError(f"{DIR}/{ontology.owner_problem(onto, src['repo'])}")
+        if ontology.lock_problem(onto, lock.get("code_refs")):
+            raise layout.LayoutError(f"{LOCK}: {ontology.lock_problem(onto, lock.get('code_refs'))}")
+        p = onto["page"]
+        if p["slug"] in pages or f"{p['slug']}.md" in lock["files"]:
+            raise layout.LayoutError(f"{DIR}/{ontology.FILE}: the page {p['slug']} is made from the ontology, so no page file may have that name")
+        shelf = next((r["shelf"] for r in rules if r["topic"] in p["topics"]), cfg["default_shelf"])
+        docs.append({"slug": p["slug"], "title": p["title"], "shelf": shelf, "hint": p["summary"], "covers": None,
+                     "updated": onto["updated"], "hero": None, "html": ontology.html(onto), "text": ontology.words(onto)})
+        onto = {"data": onto, "raw": raw}
     if not docs:
         raise layout.LayoutError(f"{DIR} has no docs")
-    return {"config": cfg, "features": reg, "docs": docs}
+    return {"config": cfg, "features": reg, "docs": docs, "ontology": onto}
 
 
 INLINE = re.compile(r"`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)|\*\*(.+?)\*\*|\*(.+?)\*")   # no _em_: it would catch snake_case
 
 
-def href(name, url):
+def href(name, url, kb=None):
     """The link target, escaped, when it is http, https, mailto or this site's own path; anything else stops the build. A
-    backslash, a space or a control character anywhere is refused first: browsers read "/\\" as "//" (another host)."""
+    backslash, a space or a control character anywhere is refused first: browsers read "/\\" as "//" (another host). In a KB
+    source (`kb`: the rendered and the skipped slugs), a sibling x.md is /docs/x/ when x is rendered, and None (no link) when
+    x is skipped."""
     if re.search(r"[\\\s\x00-\x1f\x7f]", url):
         raise layout.LayoutError(f"{name}: the link {url!r} holds a backslash, a space or a control character")
+    sib = SIBLING.fullmatch(url) if kb else None
+    if sib and sib.group(1) in kb["docs"]:
+        return serialize.escape(f"{INDEX}{sib.group(1)}/{sib.group(2) or ''}")
+    if sib and sib.group(1) in kb["skip"]:
+        return None
+    if sib:
+        raise layout.LayoutError(f"{name}: the link {url!r} is to a page that is not a public doc here")
     if (url.startswith("/") and not url.startswith("//")) or url.startswith("#") or re.match(r"(?i)(https?://|mailto:)", url):
         return serialize.escape(url)
     raise layout.LayoutError(f"{name}: the link {url!r} is not http, https, mailto or one of this site's own paths")
 
 
-def inline(name, text, links=True):
+def inline(name, text, links=True, kb=None):
     """One run of text: every character escaped, with code, links, strong and em made from the Markdown around them."""
     out, at = [], 0
     for m in INLINE.finditer(text):
@@ -199,23 +321,74 @@ def inline(name, text, links=True):
         if code is not None:
             out.append(f"<code>{serialize.escape(code)}</code>")
         elif label is not None and links:
-            out.append(f'<a href="{href(name, url)}">{inline(name, label, links=False)}</a>')
+            target = href(name, url, kb)
+            out.append(inline(name, label, links=False) if target is None
+                       else f'<a href="{target}">{inline(name, label, links=False)}</a>')
         elif label is not None:
             out.append(serialize.escape(m.group(0)))
         elif strong is not None:
-            out.append(f"<strong>{inline(name, strong, links)}</strong>")
+            out.append(f"<strong>{inline(name, strong, links, kb)}</strong>")
         else:
-            out.append(f"<em>{inline(name, em, links)}</em>")
+            out.append(f"<em>{inline(name, em, links, kb)}</em>")
         at = m.end()
     out.append(serialize.escape(text[at:]))
     return "".join(out)
 
 
-def render(name, body):
+def kb_blocks(name, body):
+    """A KB page's blocks (site-kit#746): text split on blank lines, and each ``` fence whole, as (its indent, its code with
+    that indent taken off), blank lines inside it kept. A fence with no closing ``` stops the build."""
+    blocks, para, lines, i = [], [], body.strip().split("\n"), 0
+    while i < len(lines):
+        fence = FENCE.fullmatch(lines[i].rstrip())
+        if (fence or not lines[i].strip()) and para:
+            blocks.append("\n".join(para))
+            para = []
+        if fence:
+            indent, code = len(fence.group(1)), []
+            i += 1
+            while i < len(lines) and lines[i].strip() != "```":
+                code.append(re.sub(rf"\A {{0,{indent}}}", "", lines[i]))
+                i += 1
+            if i == len(lines):
+                raise layout.LayoutError(f"{name}: a ``` fence is not closed")
+            blocks.append((indent, "\n".join(code)))
+        elif lines[i].strip():
+            para.append(lines[i])
+        i += 1
+    return blocks + (["\n".join(para)] if para else [])
+
+
+def table(name, lines, kb):
+    """A simple pipe table (site-kit#746): a header row, a --- row and body rows, each cell escaped with the inline marks."""
+    rows = [ln.strip() for ln in lines]
+    if len(rows) < 2 or not TABLE_RULE.fullmatch(rows[1]) or not all(len(r) > 1 and r[0] == r[-1] == "|" for r in rows):
+        raise layout.LayoutError(f"{name}: a table is a | header |, a |---| row and | body | rows, each a line of its own")
+    cells = [[c.strip() for c in r[1:-1].split("|")] for r in rows]
+    if any(len(c) != len(cells[0]) for c in cells):
+        raise layout.LayoutError(f"{name}: each row of a table has as many cells as its header")
+    row = lambda c, tag: "<tr>" + "".join(f"<{tag}>{inline(name, x, kb=kb)}</{tag}>" for x in c) + "</tr>"   # noqa: E731
+    return (f'<figure class="wp-block-table"><table><thead>{row(cells[0], "th")}</thead>'
+            f'<tbody>{"".join(row(c, "td") for c in cells[2:])}</tbody></table></figure>')
+
+
+def render(name, body, kb=None):
     """The doc's Markdown as HTML: blocks split on blank lines; ## and ### headings; - and 1. lists (a line that does not
-    start an item continues the one before); every other block a paragraph. No raw HTML: it is text like any other."""
-    out = []
-    for block in re.split(r"\n\s*\n", body.strip()):
+    start an item continues the one before); every other block a paragraph. No raw HTML: it is text like any other. In a
+    KB source (`kb`, site-kit#746), sibling links, pipe tables and ``` fences too: a fence indented under a list item goes
+    inside it, and a list of the same kind right after the fence goes on (its numbers too)."""
+    out, attached = [], False   # a list stays [kind, [item html]] until the end, so a fence can go inside its last item
+    for block in (kb_blocks(name, body) if kb else re.split(r"\n\s*\n", body.strip())):
+        if isinstance(block, tuple):
+            indent, code = block
+            pre = f'<pre class="wp-block-code"><code>{serialize.escape(code)}</code></pre>'
+            attached = bool(indent and out and isinstance(out[-1], list))
+            if attached:
+                out[-1][1][-1] += pre
+            else:
+                out.append(pre)
+            continue
+        goes_on, attached = attached, False
         lines = [ln.rstrip() for ln in block.split("\n")]
         fig = FIGURE.fullmatch(lines[0]) if len(lines) == 1 else None
         if fig:   # site-kit#516: a figure, alt required; build.py puts the file's width and height on it
@@ -229,9 +402,12 @@ def render(name, body):
             continue
         if lines[0].startswith("!["):
             raise layout.LayoutError(f"{name}: a figure is a line of its own: ![alt](/docs-img/<name>.webp \"caption\"), WebP under /docs-img/")
+        if kb and lines[0].startswith("|"):
+            out.append(table(name, lines, kb))
+            continue
         h = re.fullmatch(r"(#{2,3}) (.+)", lines[0])
         if h and len(lines) == 1:
-            out.append(f"<h{len(h.group(1))}>{inline(name, h.group(2))}</h{len(h.group(1))}>")
+            out.append(f"<h{len(h.group(1))}>{inline(name, h.group(2), kb=kb)}</h{len(h.group(1))}>")
             continue
         kind = "ul" if re.match(r"- ", lines[0]) else "ol" if re.match(r"\d+\. ", lines[0]) else None
         if kind:
@@ -242,18 +418,30 @@ def render(name, body):
                     items.append(m.group(1))
                 else:
                     items[-1] += " " + ln.strip()
-            out.append(f"<{kind}>" + "".join(f"<li>{inline(name, i)}</li>" for i in items) + f"</{kind}>")
+            items = [inline(name, i, kb=kb) for i in items]
+            if goes_on and out[-1][0] == kind:
+                out[-1][1].extend(items)
+            else:
+                out.append([kind, items])
             continue
         if re.match(r"#", lines[0]):
             raise layout.LayoutError(f"{name}: only ## and ### headings, each a block of its own (the page's title is its #)")
-        out.append(f"<p>{inline(name, ' '.join(ln.strip() for ln in lines))}</p>")
-    return "".join(out)
+        out.append(f"<p>{inline(name, ' '.join(ln.strip() for ln in lines), kb=kb)}</p>")
+    return "".join(x if isinstance(x, str) else f"<{x[0]}>" + "".join(f"<li>{i}</li>" for i in x[1]) + f"</{x[0]}>" for x in out)
 
 
-def words(body):
-    """The doc's plain words for search: the Markdown's marks and link targets dropped."""
+def described(hint):
+    """The page's description: the hint, or, for a kb summary over the 170 characters a page description holds, the hint
+    cut at the last space that leaves room for an ellipsis. The page itself still shows the whole hint."""
+    if len(hint) <= 170:
+        return hint
+    return hint[:169].rsplit(" ", 1)[0].rstrip(" ,;:") + "\u2026"
+
+
+def words(body, kb=False):
+    """The doc's plain words for search: the Markdown's marks and link targets dropped (a KB table's pipes too)."""
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", body)
-    return re.sub(r"\s+", " ", re.sub(r"[#*_`>-]", " ", text)).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[#*_`>|-]" if kb else r"[#*_`>-]", " ", text)).strip()
 
 
 def url(d):
@@ -279,7 +467,7 @@ def with_pages(record, lib):
     if not any(isinstance(p, dict) and p.get("path") == INDEX for p in pages):
         pages.append({"path": INDEX, "type": "page", "title": lib["config"]["title"], "menu": "none", "sections": [],
                       "description": f"{lib['config']['title']}: every doc, by shelf, with a search."})
-    pages += [{"path": url(d), "type": "page", "title": d["title"], "description": d["hint"], "menu": "none", "sections": hero(d)}
+    pages += [{"path": url(d), "type": "page", "title": d["title"], "description": described(d["hint"]), "menu": "none", "sections": hero(d)}
               for d in lib["docs"]]
     return {**record, "pages": pages}
 
@@ -337,7 +525,16 @@ SEARCH = """// The docs library's search (site-kit#485): same origin, no third p
 """
 
 
-STYLE = '/* The docs library (site-kit#485): the search in the content column, each hint under its title, quieter. Linked only\n   from the docs pages, so every other page, and every site with no docs, is unchanged. */\n.docs-search label { display: block; font-weight: 700; margin-bottom: .35rem; }\n.docs-search input { width: 100%; max-width: 32rem; font: inherit; padding: .5rem .75rem; border: 2px solid var(--st-ink); border-radius: .25rem; background: var(--st-ground); color: var(--st-ink); }\n.docs-search input:focus-visible { outline: 3px solid var(--st-accent); outline-offset: 2px; }\n.docs-search-band { padding-bottom: .5rem; }\n.docs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }\n.docs-list [data-doc][hidden] { display: none; }\n.docs-list h3 { font-size: 1.15rem; }\n.docs-list [data-doc] { position: relative; }\n.docs-list h3 a { text-decoration: none; }\n.docs-list h3 a:hover, .docs-list h3 a:focus-visible { text-decoration: underline; }\n.docs-list h3 a::after { content: \"\"; position: absolute; inset: 0; }\n.doc { max-width: 42rem; }\n.doc-hint, .doc-meta, .docs-count { color: var(--st-muted); }\n.doc-meta { font-size: .875rem; margin-top: -1rem; }\n/* The figures of a doc (site-kit#554, the designer on key-site#39): a caption reads as a caption, under its figure with room\n   before the next step. A hero with art follows the kit rule in render.py (site-kit#569). */\n.doc figure { margin: 1.5rem 0 1.75rem; }\n.doc figcaption { margin-top: .5rem; font-size: .85rem; font-style: italic; color: var(--st-muted); text-align: center; }\n/* A long name in inline code (a scoped package, a path) wraps inside its card instead of running past it on a phone (the designer on key-site#57). */\n.doc code { overflow-wrap: anywhere; }\n'
+STYLE = '/* The docs library (site-kit#485): the search in the content column, each hint under its title, quieter. Linked only\n   from the docs pages, so every other page, and every site with no docs, is unchanged. */\n.docs-search label { display: block; font-weight: 700; margin-bottom: .35rem; }\n.docs-search input { width: 100%; max-width: 32rem; font: inherit; padding: .5rem .75rem; border: 2px solid var(--st-ink); border-radius: .25rem; background: var(--st-ground); color: var(--st-ink); }\n.docs-search input:focus-visible { outline: 3px solid var(--st-accent); outline-offset: 2px; }\n.docs-search-band { padding-bottom: .5rem; }\n.docs-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); }\n.docs-list [data-doc][hidden] { display: none; }\n.docs-list h3 { font-size: 1.15rem; }\n.docs-list [data-doc] { position: relative; }\n.docs-list h3 a { text-decoration: none; }\n.docs-list h3 a:hover, .docs-list h3 a:focus-visible { text-decoration: underline; }\n.docs-list h3 a::after { content: \"\"; position: absolute; inset: 0; }\n/* A doc is a group, and a group centres its content by padding each side half the window\'s spare width (blocks.css). A\n   max-width on top of that padding left a 480px column hugging the left at 1280 and 0px at 1900 (site-kit#761), so the\n   doc keeps the full width and centres a 42rem reading column with the same padding. */\n.doc { max-width: none; padding-inline: max(1rem, calc((100% - 42rem) / 2)); }\n.doc-hint, .doc-meta, .docs-count { color: var(--st-muted); }\n.doc-meta { font-size: .875rem; margin-top: -1rem; }\n/* The figures of a doc (site-kit#554, the designer on key-site#39): a caption reads as a caption, under its figure with room\n   before the next step. A hero with art follows the kit rule in render.py (site-kit#569). */\n.doc figure { margin: 1.5rem 0 1.75rem; }\n.doc figcaption { margin-top: .5rem; font-size: .85rem; font-style: italic; color: var(--st-muted); text-align: center; }\n/* A long name in inline code (a scoped package, a path) wraps inside its card instead of running past it on a phone (the designer on key-site#57). */\n.doc code { overflow-wrap: anywhere; }\n'
+
+
+KB_STYLE = ('/* A KB source\'s tables and code blocks (site-kit#746), only in a site whose docs are a KB: each scrolls on its own on\n'
+            '   a phone, never the page. */\n'
+            '.doc .wp-block-table { overflow-x: auto; margin: 1.5rem 0; }\n'
+            '.doc table { border-collapse: collapse; width: 100%; }\n'
+            '.doc th, .doc td { text-align: left; vertical-align: top; padding: .5rem .75rem; border-bottom: 1px solid var(--st-muted); }\n'
+            '.doc pre { overflow-x: auto; padding: .75rem 1rem; border: 1px solid var(--st-muted); border-radius: .25rem; }\n'
+            '.doc pre code { overflow-wrap: normal; }\n')
 
 
 def head(lib, path):
@@ -363,8 +560,12 @@ def files(lib, made, ink_scopes=()):
         return {}
     index = {"title": lib["config"]["title"], "commit": lib["config"]["source"]["commit"],
              "shelves": lib["config"]["shelves"],
-             "docs": [{k: d[k] for k in ("slug", "title", "shelf", "hint", "covers", "updated")} | {"url": url(d), "words": d["text"]}
-                      for d in lib["docs"]]}
-    out = {INDEX_JSON: json.dumps(index, ensure_ascii=False, indent=1) + "\n", SEARCH_JS: SEARCH, DOCS_CSS: STYLE + "".join(ink_links(s) for s in ink_scopes)}
+             "docs": [{k: d[k] for k in ("slug", "title", "shelf", "hint", "covers", "updated") if d[k] is not None}
+                      | {"url": url(d), "words": d["text"]} for d in lib["docs"]]}
+    kb_style = (KB_STYLE if lib["config"].get("format") == "kb" else "") + (ontology.STYLE if lib.get("ontology") else "")
+    out = {INDEX_JSON: json.dumps(index, ensure_ascii=False, indent=1) + "\n", SEARCH_JS: SEARCH,
+           DOCS_CSS: STYLE + kb_style + "".join(ink_links(s) for s in ink_scopes)}
+    if lib.get("ontology"):
+        out[ontology.FILE] = lib["ontology"]["raw"]   # served byte for byte at /ontology.json, as synced
     out.update({f"docs/{d['slug']}.md": made[f"docs/{d['slug']}/index.md"] for d in lib["docs"] if f"docs/{d['slug']}/index.md" in made})
     return out

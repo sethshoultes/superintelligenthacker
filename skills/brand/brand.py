@@ -51,7 +51,7 @@ CF_TOKEN = re.compile(r"[0-9a-f]{32}")        # a Cloudflare Web Analytics site 
 GA4_ID = re.compile(r"G-[A-Z0-9]{6,12}")      # a GA4 measurement id, not the numeric property id
 # The site's look (site-kit#243), config only: a closed set of header knobs, and a font's text held to plain names so it can sit
 # inside a <style>. Every key optional; a site that sets none builds exactly as it did.
-HEADER = {"image", "image_alt", "align", "nav_case", "logo_size", "in_card", "nav_align", "nav_current", "nav_home", "nav_style", "image_size", "title", "nav_phone"}
+HEADER = {"image", "image_alt", "align", "nav_case", "logo_size", "in_card", "nav_align", "nav_current", "nav_home", "nav_style", "image_size", "title", "nav_phone", "layout", "phone_menu"}
 HEADINGS = {"case", "size", "from_h3"}
 BANDS = {"light", "dark", "card"}                     # section bands (site-kit#243 follow-up): {"ground": hex, "ink": hex} each
 HEADER_IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
@@ -309,6 +309,12 @@ def problems(rec, root):
                 out.append("header.nav_home must be true")
             if "nav_phone" in h and h["nav_phone"] != "spread":   # site-kit#533
                 out.append('header.nav_phone must be "spread"')
+            if "layout" in h and h["layout"] != "row":   # herdos#4569
+                out.append('header.layout must be "row"')
+            elif "layout" in h and ({"image", "nav_phone", "nav_align"} & set(h) or h.get("align") == "center"):
+                out.append('header.layout "row" cannot go with header.image, align, nav_align or nav_phone')
+            if "phone_menu" in h and (h["phone_menu"] != "below" or h.get("layout") != "row"):   # a row header's menu on its own row on a phone
+                out.append('header.phone_menu must be "below", and only with header.layout "row"')
             if "nav_align" in h and h["nav_align"] != "left":
                 out.append('header.nav_align must be "left"')
             elif "nav_align" in h and h.get("align") == "center":

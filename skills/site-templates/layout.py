@@ -505,7 +505,7 @@ def problems(record, blocks, page_types, publish=False, require=(), brand=None):
     """Every problem with a whole layout record. With the brand record, a section's `band` is also held to what the brand defines."""
     if _has_surrogate(record):  # first, and alone: every other message may quote the text, and none of it can be written
         return ["the record has a broken character (a lone surrogate, U+D800 to U+DFFF) that can't be saved: retype the text that holds it"]
-    if not isinstance(record, dict) or set(record) - {"template", "why", "pages", "slots", "menu", "footer", "business", "email", "security", "auth_md", "security_schemes", "content_signal", "skills", "auth_host"} or not isinstance(record.get("pages"), list):
+    if not isinstance(record, dict) or set(record) - {"template", "why", "pages", "slots", "menu", "footer", "business", "email", "security", "auth_md", "security_schemes", "content_signal", "skills", "auth_host", "apis", "same_as"} or not isinstance(record.get("pages"), list):
         return ['the record is {"template": name, "why": text, "pages": [...]} and may have "slots"']
     out, ids, paths, links = [], set(), [], []
     # game-dev-3 on #125: a record must name a starter that exists, and that starter's routes always apply, so neither
@@ -532,8 +532,8 @@ def problems(record, blocks, page_types, publish=False, require=(), brand=None):
     for pi, page in enumerate(record["pages"]):
         where = f"pages[{pi}]"
         if not isinstance(page, dict) or not {"path", "type", "title", "sections"} <= set(page) \
-                or set(page) - {"path", "type", "title", "description", "menu", "index", "gallery", "sections"} or not isinstance(page.get("sections"), list):
-            out.append(f'{where}: a page is {{"path", "type", "title", "sections": [...]}} and may have a "description", "menu", "index" and "gallery"')
+                or set(page) - {"path", "type", "title", "description", "menu", "index", "gallery", "itemlist", "sections"} or not isinstance(page.get("sections"), list):
+            out.append(f'{where}: a page is {{"path", "type", "title", "sections": [...]}} and may have a "description", "menu", "index", "gallery" and "itemlist"')
             continue
         if page.get("menu", "both") not in {"both", "footer", "none"}:   # none: in no menu, still in the sitemap (site-kit#223)
             out.append(f"page {page['path']}: menu is both (the default), footer or none")
@@ -545,6 +545,9 @@ def problems(record, blocks, page_types, publish=False, require=(), brand=None):
         if "gallery" in page and (page["gallery"] is not True or not str(page["path"]).startswith("/designs/")
                                   or page.get("index") is not False or page.get("menu") != "none"):
             out.append(f'page {page["path"]}: gallery is true, or left out, and a gallery page is under /designs/ with index false and menu none')
+        # itemlist: true (herdos#4642) adds an ItemList of the page's headed sections to its JSON-LD (agents.item_list).
+        if "itemlist" in page and not isinstance(page["itemlist"], bool):
+            out.append(f"page {page['path']}: itemlist is true or false (true adds an ItemList of the page's sections to its JSON-LD)")
         path, ptype = page["path"], page["type"]
         where = f"page {path}"
         most = TITLE_MAX.get(ptype, 70) if isinstance(ptype, str) else 70
@@ -620,6 +623,8 @@ def problems(record, blocks, page_types, publish=False, require=(), brand=None):
         import discovery   # here, not at the top: layout.py is loaded by path before its folder is on sys.path
         out += [f"skills: {m}" for m in discovery.problems({"origin": "https://example.com", "name": "site", "description": "site",
                                                              "skills": record["skills"]})]
+    if "apis" in record:   # herdos#4642: hosted APIs the site runs elsewhere, held to discovery.py's one rule
+        out += _sibling("discovery").api_problems(record["apis"])
     if "auth_host" in record and not (isinstance(record["auth_host"], str) and AUTH_HOST.fullmatch(record["auth_host"])):
         out.append('auth_host must be the sign-in host\'s https origin, e.g. "https://auth.example.com": lowercase, no path or port')
     if "menu" in record:
@@ -628,6 +633,10 @@ def problems(record, blocks, page_types, publish=False, require=(), brand=None):
         out += _footer_problems(record["footer"], links)
     if "business" in record:
         out += business_problems(record["business"], publish)
+    # herdos#4642: the site's own profiles elsewhere, the Organization's sameAs; the rule the business's "sameAs" has.
+    if "same_as" in record and not (isinstance(record["same_as"], list) and 0 < len(record["same_as"]) <= 10
+                                    and all(isinstance(v, str) and v.startswith("https://") and SAFE_HREF.fullmatch(v) for v in record["same_as"])):
+        out.append("same_as is a list of 1 to 10 https:// addresses: the site's own pages elsewhere")
     # The lead on site-kit#301: a site's public email comes only from its own record, never the brand's support address.
     if "email" in record and not (isinstance(record["email"], str) and EMAIL.fullmatch(record["email"])):
         out.append("email must be one address, like hello@example.com")
@@ -686,7 +695,8 @@ BANDS = ("light", "dark", "card")
 
 
 def _menu_problems(menu, links, brand, publish=False):
-    """The record's optional `menu` (site-kit#243): 1 to 8 entries, each exactly {label, href}, replacing the menu built from the
+    """The record's optional `menu` (site-kit#243): 1 to 8 entries, each exactly {label, href} (and optionally "phone": false, to
+    keep it off the header below 782px while desktop shows it), replacing the menu built from the
     pages. href is a page path (maybe with an #anchor, checked with the page links) or an https:// address. A starter's
     href may be a {{placeholder:...}} until publish (site-kit#349: the product starter's sign-in link to the app), shown as
     a link with no address, as a placeholder button is."""
@@ -696,6 +706,10 @@ def _menu_problems(menu, links, brand, publish=False):
     if brand is not None and (brand.get("header") or {}).get("nav_home"):
         out.append("menu is set, so the brand's header.nav_home is refused: list Home in the menu")
     for i, entry in enumerate(menu):
+        if isinstance(entry, dict) and "phone" in entry:   # "phone": false keeps an entry off the header on a phone; desktop shows it
+            if entry["phone"] is not False:
+                out.append(f'menu[{i}]: phone, when set, is false (the entry stays off the header on a phone)')
+            entry = {k: v for k, v in entry.items() if k != "phone"}
         out += _entry_problems(entry, f"menu[{i}]", links, waits=True)
         if publish and isinstance(entry, dict) and PLACEHOLDER.search(json.dumps(entry)):
             out.append(f"menu[{i}]: still holds a {{{{placeholder:...}}}}")
