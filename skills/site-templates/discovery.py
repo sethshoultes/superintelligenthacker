@@ -9,7 +9,11 @@ A site lists only what it really has. Each block of the config is optional, and 
               "access": "...", "rate_limits": "..."},
    "a2a":    {"url": "https://example.com/a2a", "protocol_version": "0.3",
               "skills": [{"id": "...", "name": "...", "description": "...", "tags": ["..."]}], "queries": ["...", "..."]},
-   "skills": [{"name": "my-skill", "description": "...", "path": "skills/my-skill/SKILL.md", "queries": ["..."]}]}
+   "skills": [{"name": "my-skill", "description": "...", "path": "skills/my-skill/SKILL.md", "queries": ["..."]}],
+   "apis":   [{"url": "https://api.example.com/v1", "openapi": "https://api.example.com/v1/openapi.json", "docs": "https://..."}]}
+
+  "apis" is optional: 1 to 5 hosted APIs the site really runs elsewhere, each its https base, its OpenAPI document and maybe
+  its human docs (the site's docs when left out). Each is an item of the api-catalog, described by its OpenAPI document.
 
   "contact" is optional: mcp.json's contact, an https URL or a mailto: address. Left out, it is the origin's home page (a
   template site's build passes its own, from the brand record).
@@ -28,7 +32,7 @@ A site lists only what it really has. Each block of the config is optional, and 
   .well-known/agent-card.json        A2A: supportedInterfaces, plus the 0.3 url fields    from "a2a"
   .well-known/agent-skills/index.json  the skills index (discovery 0.2.0), with each skill's
                                      SKILL.md beside it and its sha256 digest              from "skills"
-  .well-known/api-catalog            RFC 9727 linkset of every endpoint above
+  .well-known/api-catalog            RFC 9727 linkset of every endpoint above, and each of "apis"
   auth.md                            how an agent signs in, as the site writes it           from "auth_md"
                                      (site-kit#361). No OAuth metadata is written here: RFC 8414 and RFC 9728 both want
                                      a document to name the address it is served from, so a site whose MCP is behind
@@ -76,7 +80,7 @@ SKILL_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 # The server card's name is a reverse-DNS namespace and a name, as the MCP registry's server.json has it: com.example/site.
 CARD_NAME = re.compile(r"^[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+$")
 # "webmcp" belongs to site-kit's webmcp plugin (site-kit#330), which reads it from the same config; nothing here reads it.
-TOP = {"origin", "name", "description", "docs", "contact", "mcp", "a2a", "skills", "webmcp", "auth_md"}
+TOP = {"origin", "name", "description", "docs", "contact", "mcp", "a2a", "skills", "webmcp", "auth_md", "apis"}
 # Each block's keys: a misspelled one (rate_limit) is refused, not left to ship a default in silence (maint-review-2 on #346).
 MCP_KEYS = {"name", "title", "description", "version", "url", "protocol_versions", "tools", "queries", "access", "rate_limits"}
 A2A_KEYS = {"url", "protocol_version", "version", "skills", "queries", "security_schemes"}
@@ -98,6 +102,12 @@ SCHEME_NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 CATALOGS = {".well-known/ard.json": "ard", ".well-known/ai-catalog.json": "ai-catalog"}
 CATALOG_SPEC = "1.0"
 HEAD_LINKS = tuple(f'<link rel="{rel}" href="/{path}">' for path, rel in CATALOGS.items())
+# herdos#4642: a hosted API the site runs elsewhere, listed in its api-catalog by its OpenAPI document. An https URL with a
+# host and a plain path or query: no space, quote, angle bracket, backslash or userinfo.
+API_KEYS = {"url", "openapi", "docs"}
+API_MAX = 5
+API_URL = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:[/?][A-Za-z0-9._~!$&'()*+,;=:@%/?-]*)?")
+OPENAPI_TYPE = "application/vnd.oai.openapi+json"
 
 
 def _texts(v, least, most):
@@ -153,6 +163,8 @@ def problems(cfg):
             out.append("a2a.queries lists 2 to 5 questions")
     if "auth_md" in cfg and not auth_md_ok(cfg["auth_md"]):
         out.append(AUTH_MD_RULE)
+    if "apis" in cfg:
+        out += api_problems(cfg["apis"])
     seen = set()
     for i, s in enumerate(cfg.get("skills") if isinstance(cfg.get("skills"), list) else []):
         w = f"skills[{i}]"
@@ -176,6 +188,30 @@ def problems(cfg):
             if len(e["representativeQueries"]) < 2:
                 out.append(f"{e['identifier']}: fewer than 2 representativeQueries can be made from its own words; "
                            "give its block a queries list")
+    return out
+
+
+def api_problems(apis):
+    """Every problem with a config's (or a layout record's) "apis": 1 to 5 hosted APIs, each {"url", "openapi"} and maybe "docs"."""
+    if not (isinstance(apis, list) and 1 <= len(apis) <= API_MAX):
+        return [f'apis lists 1 to {API_MAX} hosted APIs, each {{"url": its https base, "openapi": its OpenAPI document\'s https URL}} '
+                'and maybe "docs"']
+    out, seen = [], set()
+    for i, a in enumerate(apis):
+        w = f"apis[{i}]"
+        if not isinstance(a, dict):
+            out.append(f'{w}: an API is {{"url", "openapi"}} and may have "docs"')
+            continue
+        out += [f"{w}: {k!r} is not a key of an API (url, openapi, docs)" for k in sorted(set(a) - API_KEYS)]
+        for k in ("url", "openapi", "docs"):
+            if k not in a and k == "docs":
+                continue
+            v = a.get(k)
+            if not (isinstance(v, str) and len(v) <= 2048 and API_URL.fullmatch(v)):
+                out.append(f"{w}: {k} must be an https URL, with no spaces, quotes or user name")
+        if a.get("url") in seen:
+            out.append(f"{w}: {a['url']} is listed twice")
+        seen.add(a.get("url"))
     return out
 
 
@@ -327,6 +363,10 @@ def api_catalog(cfg, has):
         meta.append({"anchor": cfg["a2a"]["url"],
                      "service-desc": [{"href": o + "/.well-known/agent-card.json", "type": "application/a2a-agent-card+json"}],
                      "service-doc": [{"href": _docs(cfg), "type": "text/html"}]})
+    for api in cfg.get("apis") or []:   # herdos#4642: an API the site runs elsewhere, by its OpenAPI document
+        items.append({"href": api["url"]})
+        meta.append({"anchor": api["url"], "service-desc": [{"href": api["openapi"], "type": OPENAPI_TYPE}],
+                     "service-doc": [{"href": api.get("docs") or _docs(cfg), "type": "text/html"}]})
     return {"linkset": [{"anchor": anchor, "item": items}] + meta}
 
 
@@ -417,7 +457,7 @@ def poppy(cfg):
 def link_header(has):
     """The home page's Link header value (RFC 8288), naming only files the site publishes."""
     links = []
-    if has & {"mcp", "a2a"}:
+    if has & {"mcp", "a2a", "apis"}:
         links.append('</.well-known/api-catalog>; rel="api-catalog"')
     if "a2a" in has:
         links.append('</.well-known/agent-card.json>; rel="describedby"; type="application/json"')
@@ -433,7 +473,7 @@ def _json(data):
 
 def build(cfg, root, contact=None):
     """{site path: bytes} for every file the config has the thing behind."""
-    has = {k for k in ("mcp", "a2a", "skills") if cfg.get(k)}
+    has = {k for k in ("mcp", "a2a", "skills", "apis") if cfg.get(k)}
     out = {}
     if "mcp" in has:
         out[".well-known/mcp/server-card.json"] = _json(server_card(cfg))
@@ -441,9 +481,9 @@ def build(cfg, root, contact=None):
     if "a2a" in has:
         out[".well-known/agent-card.json"] = _json(agent_card(cfg))
     out.update(skill_files(cfg, root))
-    if has & {"mcp", "a2a"}:
+    if has & {"mcp", "a2a", "apis"}:
         out[".well-known/api-catalog"] = _json(api_catalog(cfg, has))
-    if has:
+    if has & {"mcp", "a2a", "skills"}:   # the AI Catalog lists the cards and the skills index; a hosted API has no card here
         doc = _json(ai_catalog(cfg))
         out.update(dict.fromkeys(CATALOGS, doc))
     if cfg.get("auth_md"):

@@ -34,7 +34,11 @@ Featured images (site-kit#214, Seth: "posts always need a featured image unless 
 blog (data/blog.json) fails when a post in it has no "image" and "image_alt", unless "post_images" is false.
 
 Memory lines (site-kit#255): the vendored site-memory workflow adds one line to .agent/memory/ after each merged pull request,
-unless "memory_lines" is false (a busy repo whose open pull requests must stay up to date with main)."""
+unless "memory_lines" is false (a busy repo whose open pull requests must stay up to date with main).
+
+A KB's ontology (site-kit#757): a site whose synced docs carry data/docs/ontology.json fails when the file differs from
+.sitekit/docs.lock, or when one of its code_refs is not in the lock's "code_refs" at the commit docs_sync found it at (or
+the lock names a ref the file no longer has). The private repos can't be read in CI, so existence is checked at sync."""
 import hashlib
 import html.parser
 import json
@@ -755,6 +759,26 @@ def _memory(root):
     return out
 
 
+def _ontology(root):
+    """site-kit#757: every code_ref of the synced ontology checked at sync (in docs.lock's code_refs), and the file as synced."""
+    path, lock_path = root / "data" / "docs" / "ontology.json", root / ".sitekit" / "docs.lock"
+    if not path.is_file():
+        return []
+    try:
+        raw = path.read_bytes()
+        refs = {c for t in json.loads(raw)["things"] for c in t["code_refs"]}
+        lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return [f"data/docs/ontology.json or .sitekit/docs.lock can't be read ({e}): run scripts/docs_sync.py sync (site-kit#757)"]
+    if (lock.get("files") or {}).get("ontology.json") != hashlib.sha256(raw).hexdigest():
+        return ["data/docs/ontology.json differs from .sitekit/docs.lock: it is changed in the KB, then synced (site-kit#757)"]
+    locked = lock.get("code_refs")
+    if not (isinstance(locked, dict) and all(isinstance(v, str) and re.fullmatch(r"[0-9a-f]{40}", v) for v in locked.values())):
+        return [".sitekit/docs.lock has no code_refs checked at a commit: run scripts/docs_sync.py sync (site-kit#757)"]
+    return ([f"ontology.json's code_ref {r} was never checked at sync: run scripts/docs_sync.py sync (site-kit#757)" for r in sorted(refs - set(locked))]
+            + [f".sitekit/docs.lock checked {r}, which ontology.json no longer names: run scripts/docs_sync.py sync (site-kit#757)" for r in sorted(set(locked) - refs)])
+
+
 def brain(root):
     """Only the brain (site-kit#255): SOUL.md and its style guide at the default paths, and memory the site agent can read. For a
     site that is not a site_sync site (no catalog entry or features.json), such as one that vendors only site-kit's checks."""
@@ -794,6 +818,7 @@ def check(root, catalog, site=None):
         problems.append(f'.sitekit/features.json says the site is "{f["site"]}" but this repository is "{site}" in the catalog')
     problems += _soul(root, f)
     problems += _memory(root)
+    problems += _ontology(root)
     problems += _post_images(root, f)
     problems += _heroes(root, f)
     problems += _cast(root, f)
