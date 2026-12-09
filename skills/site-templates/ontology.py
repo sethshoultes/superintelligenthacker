@@ -255,7 +255,8 @@ def words(o):
     return " ".join([o["page"]["summary"]] + [f'{t["name"]} {t["definition"]}' for t in o["things"]])
 
 
-STYLE = ('/* A KB\'s ontology page (site-kit#757): the map spans the site\'s content width (the docs column is narrower), scrolls\n'
+# Served to every reader in /docs/docs.css, so its comments name no issue (site-kit#735; the page is site-kit#757).
+STYLE = ('/* A KB\'s ontology page: the map spans the site\'s content width (the docs column is narrower), scrolls\n'
          '   on its own on a phone, and draws in the look\'s own colours. */\n'
          '.doc .onto-figure { width: min(var(--st-width), calc(100vw - 2rem)); max-width: none;\n'
          '  margin-inline: calc((100% - min(var(--st-width), calc(100vw - 2rem))) / 2); }\n'
