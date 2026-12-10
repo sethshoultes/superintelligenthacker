@@ -146,6 +146,10 @@ def _features(root):
         bad.append('.sitekit/features.json "cast_bylines" must be the built folder, relative to the site, like "dist" (site-kit#521)')
     if "cast_site" in f and f["cast_site"] not in CAST_SITES:
         bad.append(f'.sitekit/features.json "cast_site" is one of the cast\'s sites: {", ".join(sorted(CAST_SITES))}')
+    if "public_comments" in f and not (isinstance(f["public_comments"], str) and f["public_comments"] and not f["public_comments"].startswith("/")
+                                       and ".." not in pathlib.PurePosixPath(f["public_comments"]).parts):
+        bad.append('.sitekit/features.json "public_comments" must be the folder the site serves, relative to the site: "." for a static '
+                   'site served as it is, or its built folder, like "dist" (site-kit#735)')
     if "committed_build" in f and not (isinstance(f["committed_build"], str) and f["committed_build"].strip()):
         bad.append('.sitekit/features.json "committed_build" must be the build command, like "python3 scripts/build.py" (site-kit#657)')
     if "page_types_file" in f and not (f["page_types_file"] is None or (isinstance(f["page_types_file"], str) and f["page_types_file"])):
@@ -453,11 +457,12 @@ REGEX_AFTER = set("(,=:[!&|?{};+-*%<>~^")
 REGEX_KEYWORDS = {"return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "yield", "await"}
 
 
-def _js_code(text):
+def _js_code(text, comments=None):
     """The middleware's code with comments dropped and the insides of string, template and regex literals blanked, so a "//" or
     "/*" in a literal can't hide code, and a call written inside a literal doesn't count (site-kit#393). A template's ${...}
     stays code. None when a literal or comment never ends: the order can't be read, so the check fails closed. A "/" after ")"
-    is read as a division, as it nearly always is; a regex literal straight after if (...) on one line is the one shape misread."""
+    is read as a division, as it nearly always is; a regex literal straight after if (...) on one line is the one shape misread.
+    Given a list as `comments`, each dropped comment is added to it as (offset, text): the one JS reader for comments too."""
     # stack: one open-brace count per ${ we are inside. prev: the last token (a word, or one punctuation character); before:
     # the character before that word (a "." makes it a property, never a keyword); last2: the last two code characters.
     out, i, n, stack, prev, before, last2 = [], 0, len(text), [], "", "", ""
@@ -465,12 +470,17 @@ def _js_code(text):
         c = text[i]
         if c == "/" and text.startswith("//", i):
             j = text.find("\n", i)
-            i = n if j < 0 else j
+            j = n if j < 0 else j
+            if comments is not None:
+                comments.append((i, text[i:j]))
+            i = j
             continue
         if c == "/" and text.startswith("/*", i):
             j = text.find("*/", i + 2)
             if j < 0:
                 return None
+            if comments is not None:
+                comments.append((i, text[i:j + 2]))
             i = j + 2
             out.append(" ")
             continue
@@ -544,6 +554,98 @@ def _js_code(text):
             last2 = (last2 + c)[-2:]
         i += 1
     return None if stack else "".join(out)
+
+
+# site-kit#735: what a browser can fetch is public, so a comment in it names no issue, pane or internal reviewer.
+# (ai-with-me-site#17's read found them in the kit's served files; tests/test_catalog.py holds the kit to the same pattern.)
+INTERNAL = re.compile(r"\b[a-z][a-z0-9-]*#\d+\b|(?<![\w&#])#\d{2,}\b|\b(?:mi|mkt|site|media|gds|aplus|maint|foo|opal|swu)-"
+                      r"(?:dev|review|manager|browser)(?:-\d+)?\b|\bgame-dev(?:-\d+)?\b|\bserver-manager\b|\borchestrator\b|\bcaseproofagent\b|"
+                      r"\bherdos\b|\bthe lead\b")
+# Folders this rule leaves out. A site never serves its tooling, its tests, its edge code or the brain. The kit's vendored
+# folders (plugins/, skills/, assets/vendor/site-kit/) are site-kit's own files: tests/test_catalog.py holds them to the same
+# pattern at the source, and each rollout brings the clean copy, so this rule reads only what the site wrote itself.
+UNSERVED = {".git", ".github", ".sitekit", ".agent", ".claude", "node_modules", "scripts", "tests", "test", "functions", "canon",
+            "plugins", "skills"}
+KIT_VENDOR = ("assets/vendor/site-kit",)
+SERVED = (".css", ".js", ".mjs", ".html", ".htm")
+
+
+def comment_spans(text, suffix):
+    """The comments of a served file as (offset, text): JS through _js_code (None when it can't be read), CSS skipping quoted
+    strings, HTML its <!-- --> comments."""
+    if suffix in (".js", ".mjs"):
+        found = []
+        return found if _js_code(text, found) is not None else None
+    if suffix in (".html", ".htm"):
+        return [(m.start(), m.group(0)) for m in re.finditer(r"<!--.*?-->", text, re.S)]
+    i, n, out = 0, len(text), []
+    while i < n:
+        if text[i] in "\"'":
+            q, i = text[i], i + 1
+            while i < n and text[i] != q and text[i] != "\n":
+                i += 2 if text[i] == "\\" else 1
+            i += 1
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append((i, text[i:j]))
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def _served_step(root, folder):
+    """Whether one of the site's workflows runs the comment rule on `folder` after its build: `site_check.py --served <folder>`."""
+    step = re.compile(rf"site_check\.py\s+--served\s+{re.escape(folder)}(?=\s|$)", re.M)
+    for wf in sorted((root / ".github/workflows").glob("*.y*ml")):
+        text, err = _text(wf)
+        if not err and text and step.search(text):
+            return True
+    return False
+
+
+def _public_comments(root, f, served=False):
+    """site-kit#735: every pane name or internal issue reference in a comment of a file the site serves, by file and line. Only
+    for a site that names the folder it serves as "public_comments": a built site's sources are not what a browser gets. A built
+    folder (anything but ".") is read where it exists. Site-check CI does not build, so there it may be missing only when a
+    workflow runs `site_check.py --served <folder>` after the site's own build, on the bytes it publishes. `served` is that run:
+    there the folder must exist."""
+    if "public_comments" not in f:
+        return []
+    folder = f["public_comments"]
+    base = root / folder
+    if not base.is_dir():
+        if served:
+            return [f'--served: "{folder}" does not exist; run it after the build that writes it (site-kit#735)']
+        if _served_step(root, folder):
+            return []
+        return [f'.sitekit/features.json "public_comments" folder "{folder}" does not exist. For a built folder, add a step after '
+                f'the build in the site\'s deploy workflow: python3 -I .sitekit/site_check.py --served {folder} (site-kit#735)']
+    problems, walk_errors = [], []
+    for dirpath, dirnames, filenames in os.walk(base, onerror=walk_errors.append):
+        here = pathlib.Path(dirpath)
+        dirnames[:] = sorted(d for d in dirnames if d not in UNSERVED and not (here / d).is_symlink()
+                             and (here / d).relative_to(root).as_posix() not in KIT_VENDOR)
+        for name in sorted(filenames):
+            path = pathlib.Path(dirpath) / name
+            if path.suffix.lower() not in SERVED or path.is_symlink() or re.search(r"\.(test|spec)\.m?js$", name):
+                continue
+            rel = path.relative_to(root).as_posix()
+            text, err = _text(path)
+            if err or text is None:
+                continue
+            spans = comment_spans(text, path.suffix.lower())
+            if spans is None:
+                problems.append(f"{rel}: its comments could not be read (a string, regex or comment never ends), so the check "
+                                "cannot see whether one names an issue or a pane (site-kit#735)")
+                continue
+            for at, body in spans:
+                for m in INTERNAL.finditer(body):
+                    line = text.count("\n", 0, at + m.start()) + 1
+                    problems.append(f'{rel}:{line}: a comment names "{m.group(0)}". A served file is public: say it without the '
+                                    "issue, pane or reviewer name, or drop the comment (site-kit#735)")
+    return problems + [f"{e.filename} could not be read ({e.strerror}): the check cannot see its comments" for e in walk_errors]
 
 
 def _required(root, verified):
@@ -823,6 +925,7 @@ def check(root, catalog, site=None):
     problems += _heroes(root, f)
     problems += _cast(root, f)
     problems += _committed_build(root, f)
+    problems += _public_comments(root, f)
     baseline = reg.get("baseline") if isinstance(reg.get("baseline"), dict) else {}
     approved = {(a.get("ref"), a.get("kind"), a.get("name")) for a in (reg.get("approved") if isinstance(reg.get("approved"), list) else []) if isinstance(a, dict)}
     listed = {(e["kind"], e["name"]): e for e in f.get("site_only", [])}
@@ -957,6 +1060,18 @@ def main(argv):
             return argv[i + 1] if i + 1 < len(argv) and not argv[i + 1].startswith("--") else ""
         return None
     cat_path, repo, root = arg("--catalog"), arg("--repo"), arg("--root")
+    served = arg("--served")
+    if served is not None:
+        # site-kit#735: only the comment rule, on the folder a deploy is about to publish, after the site's build
+        if cat_path is not None or repo is not None or "--brain" in argv or root == "" or not served or served.startswith("/") \
+                or ".." in pathlib.PurePosixPath(served).parts:
+            print("usage: site_check.py --served DIR [--root DIR]   (the built folder the deploy publishes, relative to the site)")
+            return 2
+        problems = _public_comments(pathlib.Path(root or "."), {"public_comments": served}, served=True)
+        for p in problems:
+            print(f"FAIL {p}")
+        print("site_check --served: " + ("OK" if not problems else f"{len(problems)} problem(s): a served file is public (site-kit#735)."))
+        return 1 if problems else 0
     if "--brain" in argv and (cat_path is not None or repo is not None):
         print("usage: site_check.py --brain [--root DIR] runs only the brain checks; with --catalog or --repo, run the full check without --brain")
         return 2
@@ -969,6 +1084,7 @@ def main(argv):
     if not cat_path or not repo or root == "":
         print("usage: site_check.py --catalog catalog.json --repo owner/name [--root DIR]   (--repo names the site from the catalog's registry; CI passes $GITHUB_REPOSITORY)")
         print("       site_check.py --brain [--root DIR]   (only SOUL.md, its style guide and readable memory names, for a site with no catalog entry)")
+        print("       site_check.py --served DIR [--root DIR]   (only the comment rule, on a built folder, after the deploy's build)")
         return 2
     try:
         catalog = json.loads(pathlib.Path(cat_path).read_text())

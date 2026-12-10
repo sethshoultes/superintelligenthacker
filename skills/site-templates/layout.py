@@ -33,7 +33,7 @@ STARTERS = HERE / "starters"
 
 # Each part is one WordPress core block. CONTAINS says which parts a part may hold; a part not listed holds none.
 STATIC_PARTS = {"group", "columns", "column", "heading", "paragraph", "image", "buttons", "button", "list", "list-item",
-                "details", "quote", "gallery"}
+                "details", "quote", "gallery", "code"}
 DYNAMIC_PARTS = {"site-title", "site-logo", "navigation", "query"}   # render from data: accepted, named differences
 PARTS = STATIC_PARTS | DYNAMIC_PARTS
 CONTAINS = {"group": PARTS - {"column", "button", "list-item"}, "column": PARTS - {"column", "button", "list-item"},
@@ -50,6 +50,7 @@ FIELDS = {"group": {"tag": {"div", "header", "main", "section", "article", "asid
           "heading": {"level": range(1, 7), "text": "words"}, "paragraph": {"text": "words"},
           "image": {"src": "src", "alt": "alt", "caption": "words"}, "buttons": {}, "button": {"text": "words", "href": "href", "newtab": {True}}, "list": {},
           "list-item": {"text": "words"}, "details": {"summary": "words"}, "quote": {"cite": "words"}, "gallery": {},
+          "code": {"text": "words"},   # core/code: the text exactly as written, line breaks kept (site-kit#742)
           "site-title": {}, "site-logo": {}, "navigation": {"label": {"Main", "Footer"}, "where": {"header", "footer"}},
           "query": {"kind": {"posts"}, "count": range(1, 25)}}
 PROP_TYPES = {"text", "link", "image", "items", "choice", "flag", "count", "prefill"}   # choice: one of `values`; flag: true or false (site-kit#243)

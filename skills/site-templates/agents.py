@@ -91,11 +91,16 @@ def _dest(href):
 def to_markdown(page_html):
     """Markdown from the static HTML of a page's sections."""
     out = []
-    for m in re.finditer(r"<(h[1-6])[^>]*>(.*?)</\1>|<summary>(.*?)</summary>|<p>(.*?)</p>|<li>(.*?)</li>"
+    for m in re.finditer(r'<pre class="wp-block-code"><code>(.*?)</code></pre>'
+                         r"|<(h[1-6])[^>]*>(.*?)</\2>|<summary>(.*?)</summary>|<p>(.*?)</p>|<li>(.*?)</li>"
                          r'|<a class="wp-block-button__link[^"]*"(?: href="([^"]*)")?[^>]*>(.*?)</a>|<cite>(.*?)</cite>'
                          r'|<img src="([^"]*)" alt="([^"]*)"', page_html, re.S):
-        h, htext, summary, p, li, href, btn, cite, src, alt = m.groups()
-        if h:
+        code, h, htext, summary, p, li, href, btn, cite, src, alt = m.groups()
+        if code is not None:   # site-kit#742: as written, in a fence longer than any run of backticks inside it
+            text = html.unescape(code)
+            fence = "`" * max(3, 1 + max((len(r) for r in re.findall(r"`+", text)), default=0))
+            out.append(f"{fence}\n{text}\n{fence}")
+        elif h:
             out.append("#" * int(h[1]) + " " + _md(htext))
         elif summary is not None:
             out.append("### " + _md(summary))
@@ -125,10 +130,25 @@ def llms(record, brand_rec, origin, family=None, ontology=False):
             f"- Made from the site-kit template \"{esc(record.get('template', ''))}\"\n"
             + (f"- What each part of the product is, where it stands and how the parts connect, as data: <{origin}/ontology.json>\n" if ontology else "")
             + f"\n## Key pages\n\n{pages}\n\n"
-            "## Contact\n\n" + (f"- Email: <mailto:{_dest(record['email'])}>\n" if record.get("email") else "")
+            + _llms_agents(record, origin)
+            + "## Contact\n\n" + (f"- Email: <mailto:{_dest(record['email'])}>\n" if record.get("email") else "")
             + f"- Help: <{_dest(brand_rec['support']['url'])}>\n"
             + ("\n## Family\n\n" + "".join(f"- [{esc(s['name'])}](<{_dest(s['url'])}>): {esc(s['purpose'])}\n" for s in family if not s.get("current"))
                if family else ""))
+
+
+def _llms_agents(record, origin):
+    """ai-with-me-dev#391: the record's hosted APIs and its published skills, so an agent reading llms.txt finds both."""
+    out = ""
+    if record.get("apis"):
+        out += "## APIs\n\n" + "".join(f"- <{_dest(a['url'])}>: OpenAPI <{_dest(a['openapi'])}>"
+                                        + (f", docs <{_dest(a['docs'])}>" if a.get("docs") else "") + "\n" for a in record["apis"]) + "\n"
+    if record.get("skills"):
+        base = f"{origin}/.well-known/agent-skills"
+        out += (f"## Agent skills\n\n- All of them, as an index: <{base}/index.json>\n"
+                + "".join(f"- [{esc(k['name'])}](<{_dest(base + '/' + k['name'] + '/SKILL.md')}>): {esc(k['description'])}\n"
+                          for k in record["skills"]) + "\n")
+    return out
 
 
 def llms_full(record, brand_rec, origin, twins, family=None, ontology=False):
