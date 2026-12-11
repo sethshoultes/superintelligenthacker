@@ -18,6 +18,9 @@ rules 6 and 7 (site-kit#114):
   and refuse the same paths (400). A page with no twin is 404, a body over 64 KB is 413, a GET is 405, and members pages get
   the same 503 as `/mcp` when the site's gate isn't wired. No cookie, no CORS, no sign-in. A template site carrying webmcp
   registers it as the WebMCP tool `get_page` on its home page (the site-templates build does it).
+- **Discovery headers.** The AI Catalog (`/.well-known/ard.json`, `/.well-known/ai-catalog.json`) and the MCP server card
+  (`/.well-known/mcp/server-card.json`) are served as `application/json` with `Access-Control-Allow-Origin: *`, so a browser
+  page can resolve a site's MCP address from them (herdos#3873, site-kit#743). An error answer gets neither header.
 
 - **`GET /.well-known/search?q=`** (site-kit#715) is Cloudflare's [Search for Agents](https://developers.cloudflare.com/ai-search/how-to/search-for-agents/)
   for the site's own pages. It reads `/llms-full.txt` (the twins joined, each section opened by `<!-- <address> -->`), so

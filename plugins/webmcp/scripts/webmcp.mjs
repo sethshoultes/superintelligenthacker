@@ -99,8 +99,11 @@ export async function dead(url, fetcher = fetch) {
 export function inlineTools(source, tools) {
   if (source.split(SLOT).length !== 2) throw new Error(`page/webmcp.js must hold "${SLOT}" exactly once`);
   const list = tools.map(({ name, description, inputSchema, annotations, endpoint }) => ({ name, description, inputSchema, annotations, endpoint }));
+  // < escaped, so tool text holding </script> or <!-- can't end a <script> block this is ever inlined into, and U+2028 and
+  // U+2029, which older parsers read as line ends inside a string (site-kit#687). The JSON reads back as the same text.
+  const json = JSON.stringify(list, null, 2).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
   // A function replacer: a string one would read $&, $' and $` in tool text as replacement patterns (mi-dev-2 on #331).
-  return source.replace(SLOT, () => `const TOOLS = ${JSON.stringify(list, null, 2)};`);
+  return source.replace(SLOT, () => `const TOOLS = ${json};`);
 }
 
 // The page script with the tools inlined, from this plugin's own page/webmcp.js.

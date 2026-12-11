@@ -405,7 +405,8 @@ def main(lib, home=True):
     return out
 
 
-STYLE = """/* Events (site-kit#532): linked only from the events pages and the home page that shows the upcoming row. */
+# Served to every reader as the events stylesheet, so its comments name no issue (site-kit#735; events are site-kit#532).
+STYLE = """/* Events: linked only from the events pages and the home page that shows the upcoming row. */
 .events-notice { font-weight: 700; padding: .5rem .75rem; border: 2px solid var(--st-ink); background: var(--st-ground); margin-block: 1rem 2rem; }
 .events-stamp, .events-state { display: inline-block; font-size: .8em; font-weight: 700; padding: 0 .35rem; border: 2px solid currentColor; transform: rotate(-4deg); }
 .events-state { color: var(--st-accent); font-size: 1rem; margin-inline: 0; }

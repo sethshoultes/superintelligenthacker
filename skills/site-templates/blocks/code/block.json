@@ -1,0 +1,15 @@
+{
+  "name": "code",
+  "version": "1.0",
+  "title": "Code: text shown exactly as written, like a command to type or a file to copy",
+  "props": {
+    "heading": {"type": "text", "max": 90},
+    "intro": {"type": "text", "max": 400, "links": true},
+    "code": {"type": "text", "required": true, "max": 4000}
+  },
+  "tree": {"part": "group", "tag": "section", "children": [
+    {"part": "heading", "level": 2, "text": "{heading}"},
+    {"part": "paragraph", "text": "{intro}"},
+    {"part": "code", "text": "{code}"}
+  ]}
+}

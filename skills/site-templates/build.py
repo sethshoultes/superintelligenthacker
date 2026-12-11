@@ -197,30 +197,34 @@ def build(record, brand_rec, origin, out, root=".", publish=False, assets=None, 
     return sorted(written)
 
 
-#: the discovery documents an OAuth/OIDC client asks the site for (RFC 8414, OpenID Connect Discovery)
-AUTH_PATHS = ("/.well-known/oauth-authorization-server", "/.well-known/openid-configuration")
+#: the discovery documents an OAuth/OIDC client asks the site for (RFC 8414, OpenID Connect Discovery, RFC 9728)
+AUTH_PATHS = ("/.well-known/oauth-authorization-server", "/.well-known/openid-configuration", "/.well-known/oauth-protected-resource")
+#: how an agent signs in (site-kit#361), sent to the sign-in host too when the record has no auth_md of its own
+AUTH_MD = "/auth.md"
 
 
 def redirects(record, root):
     """site-kit#563: with the record's `auth_host`, a `_redirects` sending each AUTH_PATHS path to the same path on that host
-    (302), so a scanner or client finds the sign-in host's own document. No copy of it is ever written: RFC 8414 wants the
-    document to name the host it comes from (#361). The site's own `static/_redirects` lines follow, so it keeps one file, and
-    the build refuses one of those lines that redirects an AUTH_PATHS path itself (one source per path). Without `auth_host`,
-    nothing: the site's build.sh copies its own file as before."""
+    (302), so a scanner or client finds the sign-in host's own document. No copy of it is ever written: RFC 8414 and RFC 9728
+    want each document to name the host it comes from (#361). /auth.md goes there too, unless the record writes its own
+    (ai-with-me-dev#391: the sign-in host already says how to sign in, so the site points at it). The site's own
+    `static/_redirects` lines follow, so it keeps one file, and the build refuses one of those lines that redirects one of
+    these paths itself (one source per path). Without `auth_host`, nothing: the site's build.sh copies its own file as before."""
     host = record.get("auth_host")
     if host is None:
         return {}
+    paths = AUTH_PATHS + (() if record.get("auth_md") else (AUTH_MD,))
     root = pathlib.Path(root)
     own = root / "static" / "_redirects"
     if own.is_symlink() or (own.exists() and not (own.is_file() and own.resolve().is_relative_to(root.resolve()))):
         raise layout.LayoutError("static/_redirects must be a plain file inside the site, not a link; nothing was built")
     lines = own.read_text(encoding="utf-8").splitlines() if own.is_file() else []
-    taken = sorted({ln.split()[0] for ln in lines if ln.strip() and not ln.lstrip().startswith("#") and ln.split()[0] in AUTH_PATHS})
+    taken = sorted({ln.split()[0] for ln in lines if ln.strip() and not ln.lstrip().startswith("#") and ln.split()[0] in paths})
     if taken:
         raise layout.LayoutError(f"static/_redirects redirects {', '.join(taken)}, which auth_host writes: take that line out of "
                                  "static/_redirects, so each path has one source; nothing was built")
-    head = ["# site-kit#563: OAuth and OIDC discovery answer by redirect to the sign-in host (auth_host); no copy is served (#361)"]
-    head += [f"{p} {host}{p} 302" for p in AUTH_PATHS]
+    head = ["# OAuth and OIDC discovery, and how to sign in, answer by redirect to the sign-in host; no copy is served"]
+    head += [f"{p} {host}{p} 302" for p in paths]
     return {"_redirects": "\n".join(head + ([""] + lines if lines else [])) + "\n"}
 
 

@@ -12,6 +12,9 @@ or with `embed.js` blocked, the blockquote stays and the link is what the visito
 | `url` | `https://www.instagram.com/<profile>/`, or a post: `/p/<id>/`, `/reel/<id>/`, `/tv/<id>/`. No query or fragment |
 | `link_text` | The plain link's words, such as `See us on Instagram`, at most 100 characters |
 
+| `width` | Optional. `wide`: the embed fills the content column, centred, and full width on phones. Instagram's own iframe gets `width: 100%` over its inline 326px minimum, and its script sizes the height to fit. Left out, Instagram's own narrow box |
+| `button` | Optional. The words of a real button under the embed, to the same URL, in the site's own button style (`wp-block-button__link`), at most 100 characters (redrockmqg-site#99) |
+
 Anything else is refused with a plain reason that never echoes the URL: an unknown or missing setting, another host, `http:`, a
 port, a username or password, a query or fragment, a path that is not a profile or a post, or a control character.
 
