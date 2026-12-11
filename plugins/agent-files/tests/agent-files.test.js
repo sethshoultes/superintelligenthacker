@@ -300,8 +300,9 @@ test("the api-catalog is served as a linkset with its own Link, and the home pag
 });
 
 // herdos#3873: the ARD check reads the AI Catalog, which any origin may fetch.
-test("ard.json and ai-catalog.json are each served as JSON that any origin may read, and an error answer is not", async () => {
-  for (const p of ["/.well-known/ard.json", "/.well-known/ai-catalog.json"]) {
+// site-kit#743: the MCP server card too, which a browser resolves from the catalog (the card spec's CORS requirement).
+test("ard.json, ai-catalog.json and the MCP server card are each served as JSON that any origin may read, and an error answer is not", async () => {
+  for (const p of ["/.well-known/ard.json", "/.well-known/ai-catalog.json", "/.well-known/mcp/server-card.json"]) {
     const cat = await onRequest(ctx(p, {}, async () => new Response('{"specVersion":"1.0","entries":[]}', { headers: { "Content-Type": "application/octet-stream" } })));
     assert.match(cat.headers.get("Content-Type"), /^application\/json/, p);
     assert.equal(cat.headers.get("Access-Control-Allow-Origin"), "*", p);

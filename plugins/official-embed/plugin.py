@@ -1,7 +1,8 @@
 """official-embed (site-kit#380, #573): a platform's own embed in a site-templates slot, Instagram first, then YouTube.
 
 A config is one embed. Instagram: `platform`, `url` (the profile or post) and `link_text` (the words of the plain link that
-shows when the embed can't load); `render(config)` returns Instagram's own markup: its `instagram-media` blockquote, holding the
+shows when the embed can't load), and optionally `width` ("wide": the embed fills the content column, centred) and `button`
+(the words of a real button under the embed, to the same URL); `render(config)` returns Instagram's own markup: its `instagram-media` blockquote, holding the
 plain link, then its embed.js. With no script, or with embed.js blocked, the blockquote stays and its link is the fallback.
 
 YouTube (site-kit#573): `platform`, `video_id` (11 characters), `title`, `poster` (a site-local image), `link_text` and an optional `priority` (true: the poster loads eagerly, for a video in the first screen). It renders
@@ -23,8 +24,9 @@ import sys
 import urllib.parse
 
 FIELDS = json.loads((pathlib.Path(__file__).resolve().parent / "plugin.json").read_text())["config"]["fields"]
-SETTINGS = {"instagram": ("platform", "url", "link_text"), "youtube": ("platform", "video_id", "title", "poster", "link_text", "priority")}
-OPTIONAL = {"priority"}
+SETTINGS = {"instagram": ("platform", "url", "link_text", "width", "button"), "youtube": ("platform", "video_id", "title", "poster", "link_text", "priority")}
+OPTIONAL = {"priority", "width", "button"}
+WIDTHS = ("wide",)   # redrockmqg-site#99: "wide" fills the content column, centred; Instagram's iframe resizes its height to fit
 CONTROL = re.compile("[\x00-\x1f\x7f\x85  ]")
 # A profile name has a letter, digit or underscore (so never "." or ".."), and is not one of Instagram's own paths.
 INSTAGRAM_PATH = re.compile(r"/(?:(?:p|reel|tv)/[A-Za-z0-9_-]{1,64}|(?!(?:p|reel|tv|explore|accounts|stories|direct|reels|about|developer|legal)/)(?=[A-Za-z0-9._]*[A-Za-z0-9_])[A-Za-z0-9._]{1,30})/")
@@ -51,6 +53,15 @@ def checked(config):
         raise ValueError(f'official-embed: "{key}" is not a setting for {platform}. Settings: {", ".join(keys)}')
     if "priority" in config and not isinstance(config["priority"], bool):
         raise ValueError('official-embed: "priority" must be the JSON value true or false')
+    if "width" in config and config["width"] not in WIDTHS:
+        raise ValueError(f'official-embed: "width" must be one of: {", ".join(WIDTHS)}')
+    if "button" in config:
+        if not isinstance(config["button"], str) or not config["button"].strip():
+            raise ValueError('official-embed: "button" must be a non-empty string')
+        if CONTROL.search(config["button"]):
+            raise ValueError('official-embed: "button" has a control character or line break; it must be one line')
+        if len(config["button"]) > LINK_LIMIT:
+            raise ValueError(f"official-embed: button is longer than {LINK_LIMIT} characters")
     for key in keys:
         if key in OPTIONAL:
             continue
@@ -93,9 +104,16 @@ def render(config):
                 f'<button type="button" class="official-embed-youtube__play" aria-label="Play video: {title}" hidden></button>'
                 f'<a class="official-embed-youtube__link" href="https://www.youtube.com/watch?v={vid}" rel="noopener">{text}</a></div>')
     url = html.escape(c["url"], quote=True)
-    return (f'<blockquote class="instagram-media" data-instgrm-permalink="{url}" data-instgrm-version="14">'
-            f'<a href="{url}" rel="noopener">{text}</a></blockquote>'
-            f'<script async src="{SCRIPT[c["platform"]]}"></script>')
+    out = (f'<blockquote class="instagram-media" data-instgrm-permalink="{url}" data-instgrm-version="14">'
+           f'<a href="{url}" rel="noopener">{text}</a></blockquote>'
+           f'<script async src="{SCRIPT[c["platform"]]}"></script>')
+    if "width" not in c and "button" not in c:
+        return out
+    if "button" in c:   # a real button under the embed, in the site's own button classes, to the same profile or post
+        out += (f'<div class="wp-block-buttons official-embed-instagram__after"><div class="wp-block-button">'
+                f'<a class="wp-block-button__link wp-element-button" href="{url}" rel="noopener">{html.escape(c["button"], quote=True)}</a></div></div>')
+    cls = "official-embed-instagram" + (f' official-embed-instagram--{c["width"]}' if "width" in c else "")
+    return f'<div class="{cls}">{out}</div>'
 
 
 def main(argv=None):

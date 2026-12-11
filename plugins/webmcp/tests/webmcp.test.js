@@ -301,6 +301,17 @@ test("with a token, a named page without one </head> is refused and nothing is w
   assert.deepEqual(r.files, {});
 });
 
+test("inlineTools escapes <, U+2028 and U+2029, so tool text can't close or break a script it is inlined into (site-kit#687)", async () => {
+  const bad = { ...LLMS, description: "a </script><script>alert(1)</script> and <!-- x --> with \u2028 and \u2029" };
+  const out = inlineTools("const TOOLS = [];\n", [bad]);
+  assert.ok(!out.includes("<"), out);
+  assert.ok(!out.includes("\u2028") && !out.includes("\u2029"), "the separators are escaped");
+  assert.ok(out.includes("\\u003c/script>\\u003cscript>"), out);
+  // the escaped JSON still reads back as the same text
+  const TOOLS = new Function(`${out}; return TOOLS;`)();
+  assert.strictEqual(TOOLS[0].description, bad.description);
+});
+
 test("an HTML site's build output is byte for byte what main's pageScript wrote before inlineTools was split out (site-kit#683)", async () => {
   // sha256 of each file plan() wrote for this fixture at main 0.2.0 (site-kit#712), from the real generator before the split.
   const d = site();

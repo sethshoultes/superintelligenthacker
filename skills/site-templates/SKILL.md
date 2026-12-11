@@ -292,7 +292,7 @@ superintelligentfoo#459):
   `paragraph` and an `image`, and renders only the parts it has, in that order. An item with none of the three is
   refused, not left out. A paragraph keeps its line breaks (an address on its own lines): the stylesheet's
   `white-space: pre-line` applies to `.text p` only, the same in WordPress.
-- **`auth_host` (site-kit#563):** a record whose sign-in lives on another host sets `"auth_host": "https://auth.example.com"` (a lowercase https origin, nothing after the host). The build writes `_redirects` sending `/.well-known/oauth-authorization-server` and `/.well-known/openid-configuration` to the same paths on that host (302), never a copy of its document (#361), then the site's own `static/_redirects` lines; it refuses a site line that redirects either path itself, so each path has one source. A site that sets it drops its own `cp static/_redirects` from build.sh. A record without it builds byte-identical.
+- **`auth_host` (site-kit#563):** a record whose sign-in lives on another host sets `"auth_host": "https://auth.example.com"` (a lowercase https origin, nothing after the host). The build writes `_redirects` sending `/.well-known/oauth-authorization-server`, `/.well-known/openid-configuration` and `/.well-known/oauth-protected-resource` to the same paths on that host (302), never a copy of its document (#361), and `/auth.md` too when the record has no `auth_md` of its own (ai-with-me-dev#391), then the site's own `static/_redirects` lines; it refuses a site line that redirects either path itself, so each path has one source. A site that sets it drops its own `cp static/_redirects` from build.sh. A record without it builds byte-identical.
 - **Links in a paragraph (`text@1.2`, site-kit#526):** a `paragraph` may carry `[words](address)`. The address follows a
   link's rule (a page path, `https:`, `mailto:`, `tel:` or `#anchor`), and a page path must be a page the site has. It
   renders as `<a class="sk-text-link">` in the same `<p>` and stays a link in the page's `.md` twin. Nothing else is
@@ -302,6 +302,15 @@ superintelligentfoo#459):
   `point` (`list@1.1`). A quote (`proof`) and a hero's short lines stay plain words.
 - **`list@1`:** an optional `heading` and up to 40 `points`, a bulleted list as its own section. A list can't sit inside a
   text item, because an item field is text, a link or an image. Long rules come out as `text@1` and `list@1` sections in turn.
+
+## Text exactly as written: `code@1` (site-kit#742)
+
+For a command a visitor types or a file they copy (a docs page, a connect page): an optional `heading`, an optional
+`intro` sentence (links allowed, as in `text@1`) and the `code` itself, required, up to 4000 characters, its line breaks
+kept. It renders as WordPress's own core/code block, `<pre class="wp-block-code"><code>`, every character escaped and
+nothing read as a link or markup. The stylesheet gives it a monospace face, a tint and a border, and wraps a long line
+inside the box at phone width instead of hiding its end; copying gives the exact text. The page's `.md` twin carries it
+in a fence longer than any run of backticks inside it. No copy button: that would need a script.
 
 ## A plugin's output on a page: `slot@1` (site-kit#223)
 

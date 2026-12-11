@@ -61,6 +61,8 @@ tools in, the script with the tools inlined out. It reads and writes nothing. A 
 Next app on Vercel, garagedoorscience#1014) vendors the plugin, checks its block with `problems(block, origin)`, and
 serves `inlineTools(<its vendored page/webmcp.js>, block.tools)` from its own route, then loads that route with one
 `<script type="module">` tag. The script is the same one an HTML site gets (site-kit#683).
+The tools' JSON has `<`, U+2028 and U+2029 escaped, so a tool's text can't end a `<script>` block even if a site inlines the
+script into one; it reads back as the same text (0.3.1, site-kit#687).
 
 ## Turning it on in a site
 

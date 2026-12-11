@@ -16,7 +16,8 @@
 //   /.well-known/api-catalog  served as application/linkset+json with its Link (RFC 9727), and the home page carries the
 //                           discovery Link header when the site has that catalog (site-kit#317: the kit is the host)
 //   /.well-known/ard.json, /.well-known/ai-catalog.json  one catalog at ARD's name and its predecessor's, each served as
-//                           application/json with Access-Control-Allow-Origin: * (herdos#3873)
+//                           application/json with Access-Control-Allow-Origin: * (herdos#3873), and the MCP server card
+//                           /.well-known/mcp/server-card.json the same way, as the card spec asks (site-kit#743)
 //
 // A site with no _middleware.js of its own re-exports onRequest. One that has one calls agentFiles(context) first and
 // returns its answer when it gives one, then passes its own response through discoveryHeaders() and vary(). The site
@@ -33,7 +34,8 @@ export const CATALOG_TYPE = 'application/linkset+json; profile="https://www.rfc-
 export const HOME_LINK = '</.well-known/api-catalog>; rel="api-catalog", </.well-known/agent-card.json>; rel="describedby"; ' +
   'type="application/json", </llms.txt>; rel="describedby"; type="text/markdown", </.well-known/ard.json>; rel="ard"; ' +
   'type="application/json", </.well-known/ai-catalog.json>; rel="ai-catalog"; type="application/json"';
-const CATALOG_PATHS = ["/.well-known/ard.json", "/.well-known/ai-catalog.json"];
+// the AI Catalog at its two names, and the MCP server card a browser resolves from it (site-kit#743)
+const CATALOG_PATHS = ["/.well-known/ard.json", "/.well-known/ai-catalog.json", "/.well-known/mcp/server-card.json"];
 export const SEARCH_PATH = "/.well-known/search";
 export const SEARCH_DOC = "https://developers.cloudflare.com/ai-search/how-to/search-for-agents/";
 const SEARCH_SOURCE = "/llms-full.txt";
@@ -356,7 +358,8 @@ export function notFound(request, url) {
 }
 
 /** `res` with the discovery headers: the api-catalog's own type and Link, the AI Catalog's type and CORS, and the home
- *  page's Link, only when the site publishes its catalog (a site lists only what it has). */
+ *  page's Link, only when the site publishes its catalog (a site lists only what it has). The MCP server card gets the
+ *  catalog's type and CORS too (site-kit#743). */
 export async function discoveryHeaders(context, res) {
   const url = new URL(context.request.url);
   if (res.status === 404) return notFound(context.request, url) ?? res;

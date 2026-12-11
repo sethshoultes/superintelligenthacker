@@ -144,6 +144,9 @@ def _node(node, props, item, anchor=None, kind=None, linked=frozenset()):
         text = f("text")
         body = _inline(text) if node.get("text") in linked else escape(text)
         return _wrap("paragraph", f"<p>{body}</p>") if text.strip() else ""
+    if part == "code":   # core/code (site-kit#742): escaped, never read as links or markup, its line breaks kept
+        text = f("text")
+        return _wrap("code", f'<pre class="wp-block-code"><code>{escape(text)}</code></pre>') if text.strip() else ""
     if part == "list-item":
         text = f("text")
         body = _inline(text) if node.get("text") in linked else escape(text)
