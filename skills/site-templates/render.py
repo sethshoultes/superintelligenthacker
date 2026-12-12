@@ -119,7 +119,7 @@ def font_names(brand_rec):
     return out
 
 
-USES = ("sk-layout-stacked", "sk-logo", "sk-logo-large", "sk-style-link", "sk-title_size-small", "sk-size-small", "sk-size-medium", "sk-cta_style-link", "sk-columns-two", "sk-columns-three", "sk-lone-wide", "sk-link_style-link", "sk-style-dark", "sk-style-quote", "sk-stars", "sk-menu", "sk-footer-columns", "sk-footer-row", "/img/hero/", "wp-element-caption")   # the classes a section of this page may carry, each with its rule in look()
+USES = ("sk-layout-stacked", "sk-logo", "sk-logo-large", "sk-style-link", "sk-title_size-small", "sk-size-small", "sk-size-medium", "sk-cta_style-link", "sk-columns-two", "sk-columns-three", "sk-lone-wide", "sk-link_style-link", "sk-style-dark", "sk-style-quote", "sk-stars", "sk-menu", "sk-footer-columns", "sk-footer-row", "/img/hero/", "wp-element-caption", "sk-align-start")   # the classes a section of this page may carry, each with its rule in look()
 
 
 def hero_then_text(sections):
@@ -468,7 +468,12 @@ def look(brand_rec, bands_used=(), uses=()):
                      # outranks the comic page's .wp-block-navigation a.wp-block-navigation-item__content (dev on site-kit#537)
                      ":is(header,main) .wp-block-navigation__container>.wp-block-navigation-item{flex:1 1 40%}"
                      ":is(header,main) .wp-block-navigation a.wp-block-navigation-item__content{display:flex;width:100%;box-sizing:border-box;"
-                     "align-items:center;justify-content:center;min-height:44px;text-align:center}}")
+                     "align-items:center;justify-content:center;min-height:44px;text-align:center}"
+                     # site-kit#782 (the designer on stampwithshelly#1): five or more items share rows sized to their labels, one line each,
+                     # in a smaller size, so six take two rows, not three, and the hero starts higher; each stays a 44px tap target
+                     ":is(header,main) .wp-block-navigation__container:has(>.wp-block-navigation-item:nth-child(5))>.wp-block-navigation-item{flex:1 1 auto;min-width:26%}"   # never four to a row, so rows stay even (3 + 3)
+                     ":is(header,main) .wp-block-navigation__container:has(>.wp-block-navigation-item:nth-child(5)) a.wp-block-navigation-item__content"
+                     "{font-size:.875rem;padding-inline:.6em;line-height:1.15;white-space:nowrap;height:100%}}")
     if header.get("layout") == "row":   # herdos#4569: the logo and name side by side, the menu on the same row at every width,
         # right-aligned (a short menu; the stacked default made a 192px header on a phone and put the h1 at 232px)
         rules.append("header .wp-block-columns{flex-wrap:nowrap!important;align-items:center}"
@@ -542,6 +547,15 @@ def look(brand_rec, bands_used=(), uses=()):
                      # site-kit#636: a list is a centred block as wide as its words, its items left-aligned after their bullets
                      # (centring each item left short ones far from their dots and wrapped lines under nothing)
                      "main .list .wp-block-list{display:table;margin-inline:auto;text-align:left}main .list .wp-block-list li{margin-inline:0}")
+        if "sk-align-start" in uses:   # site-kit#782 (the designer on stampwithshelly#1): long prose reads at the start edge;
+            # the column stays centred at its measure and the headings stay centred, so the page keeps its axis
+            rules.append("main .sk-align-start :is(p,li,figcaption,h3,h4,h5,h6,dt,dd){text-align:start}")   # a subheading goes with its words; the section title (h2) stays centred
+            measure = (brand_rec.get("body") or {}).get("measure")
+            if measure:   # the subheadings share the paragraphs' column: the measure resolved at the section's text size, then
+                # inherited as a length, so a 20px h3 and an 18px paragraph start on the same edge (the designer on site-kit#782)
+                rules.append("@property --sk-measure{syntax:'<length>';inherits:true;initial-value:0px}"
+                             f"main .sk-align-start{{--sk-measure:{measure}}}"
+                             "main .sk-align-start :is(h3,h4,h5,h6,dt,dd){max-width:var(--sk-measure);margin-inline:auto}")
     if "sk-layout-stacked" in uses:
         rules.append(".sk-layout-stacked .wp-block-columns{flex-direction:column;align-items:center;text-align:center}"
                      ".sk-layout-stacked .wp-block-column{flex:0 0 auto!important;flex-basis:auto!important;width:100%}"
@@ -560,7 +574,12 @@ def look(brand_rec, bands_used=(), uses=()):
                      "@media (min-width:782px){.hero:has(img[src^=\"/img/hero/\"])>.wp-block-columns>.wp-block-column:first-child{flex:0 1 40%!important;max-width:none}"
                      ".hero:has(img[src^=\"/img/hero/\"])>.wp-block-columns>.wp-block-column:last-child{flex:1 1 0%!important;min-width:0}}"
                      ".hero:has(img[src^=\"/img/hero/\"]){min-height:clamp(360px,34vw,460px)}"
-                     "@media (max-width:639px){.hero:has(img[src^=\"/img/hero/\"]){min-height:0}.hero:has(img[src^=\"/img/hero/\"])>.wp-block-columns{gap:1rem}}")
+                     "@media (max-width:639px){.hero:has(img[src^=\"/img/hero/\"]){min-height:0}.hero:has(img[src^=\"/img/hero/\"])>.wp-block-columns{gap:1rem}}"
+                     # site-kit#782 (the designer on stampwithshelly#1): the words sit level with the art's middle, not at its top
+                     # not with a strip under the art (it would centre the words against art plus strip, below the picture), and the art
+                     # keeps its top, so a kicker, lede and buttons taller than the art still start level with it
+                     + "@media (min-width:782px){.hero:has(img[src^=\"/img/hero/\"]):not(:has(.wp-block-column>.wp-block-columns))>.wp-block-columns{align-items:center}"
+                     ".hero:has(img[src^=\"/img/hero/\"])>.wp-block-columns>.wp-block-column:last-child{align-self:flex-start}}")
     if "wp-element-caption" in uses:   # site-kit#519: the hero's caption, a box in ink on the ground (the pair the brand check holds
         # at 4.5:1) just under the art's frame, never across it (site-kit#554: half on the border read as a mistake)
         rules.append(".hero figure.wp-block-image{margin:0}"

@@ -576,13 +576,15 @@ def problems(record, blocks, page_types, publish=False, require=(), brand=None):
         present, slots = set(), set()
         for si, sec in enumerate(page["sections"]):
             w = f"{where} section {si}"
-            if not isinstance(sec, dict) or not {"id", "block", "props"} <= set(sec) <= {"id", "block", "props", "band", "from", "until"} \
+            if not isinstance(sec, dict) or not {"id", "block", "props"} <= set(sec) <= {"id", "block", "props", "band", "align", "from", "until"} \
                     or not isinstance(sec.get("props"), dict):
-                out.append(f'{w}: a section is {{"id", "block", "props"}} and may have a "band", a "from" and an "until"')
+                out.append(f'{w}: a section is {{"id", "block", "props"}} and may have a "band", an "align", a "from" and an "until"')
                 continue
             out += _gate_problems(sec, w)
             if "band" in sec:
                 out += _band_problems(sec["band"], w, brand)
+            if "align" in sec and sec["align"] not in ALIGNS:   # site-kit#782: running text set to the start on a centred site
+                out.append(f"{w}: align must be start")
             if not (isinstance(sec["id"], str) and re.fullmatch(r"^[a-z0-9][a-z0-9-]{0,39}$", sec["id"])):
                 out.append(f"{w}: id must be short lowercase letters, digits and hyphens")
             elif sec["id"] in ids:
@@ -693,6 +695,7 @@ def _sibling(name):
 
 
 BANDS = ("light", "dark", "card")
+ALIGNS = ("start",)   # site-kit#782: a section's paragraphs and list items at the start edge, its headings as the site sets them
 
 
 def _menu_problems(menu, links, brand, publish=False):
