@@ -213,6 +213,10 @@ def section(sec, blocks, run=()):
         kind = f"{kind} sk-band-{sec['band']}" if kind else f"sk-band-{sec['band']}"
         for end in run:
             kind += " " + end
+    if sec.get("align"):   # site-kit#782: one more class, on that section only
+        if sec["align"] not in layout.ALIGNS:
+            raise layout.LayoutError(f"align {sec['align']!r} is not start")
+        kind = f"{kind} sk-align-{sec['align']}" if kind else f"sk-align-{sec['align']}"
     props = {k: layout.prefill_links(v) if spec["props"].get(k, {}).get("type") == "prefill" and isinstance(v, str) else v
              for k, v in sec["props"].items()}   # site-kit#435: a prefill is used by its parts, the links made here
     return _node(tree, props, None, sec.get("id"), kind, _linked(spec))

@@ -22,7 +22,7 @@ the owner's approval binding.
 .sitekit/features.json (in the site repo; every key but site_only, post_images and memory_lines is required):
   { "site": "smores", "soul": "SOUL.md", "style_guide": "canon/STYLEGUIDE.md", "plugins_dir": "plugins",
     "functions_dirs": ["functions"], "page_types_file": "data/types.json" | null, "post_images": true | false,
-    "memory_lines": true | false, "hero_every_page": "dist" (optional: the built folder; every page there opens with a hero, site-kit#519),
+    "memory_lines": true | false, "hero_every_page": "dist" (optional: the built folder; every page there opens with a hero, site-kit#519; where CI does not build, a deploy step runs `site_check.py --served dist` after the build),
     "cast_bylines": "dist", "cast_site": "key" (optional, site-kit#521: every built page's author is a cast author for the site,
     and no cast name sits in a testimonial; the cast itself, .sitekit/cast.json from the kit's catalog/cast.json, is checked
     whenever a family site has it),
@@ -235,7 +235,7 @@ class _HeroScan(html.parser.HTMLParser):
             self.cap += data
 
 
-def _heroes(root, f):
+def _heroes(root, f, served=False):
     """site-kit#519 (Seth's standing rule): with "hero_every_page" naming the built folder, every built page opens with a hero
     that explains it: main's first element is a section.hero holding an img with alt, width and height, and a caption, when it
     has one, of at most 120 characters. 404.html and a noindex page (a thank-you or utility page) are exempt."""
@@ -244,7 +244,14 @@ def _heroes(root, f):
         return []
     folder = root / built
     if not folder.is_dir():
-        return [f'hero_every_page: {built}/ is missing; build the site first, so its pages can be read (site-kit#519)']
+        # site-kit#519 follow-up: site-check CI does not build, so there the folder may be missing only when a workflow runs
+        # `site_check.py --served <folder>` after the site's own build (as public_comments does, site-kit#735); that run checks it
+        if served:
+            return [f'--served: "{built}" does not exist; run it after the build that writes it (site-kit#519)']
+        if _served_step(root, built):
+            return []
+        return [f'hero_every_page: {built}/ is missing; build the site first, or add a step after the build in the site\'s deploy '
+                f'workflow: python3 -I .sitekit/site_check.py --served {built} (site-kit#519)']
     out = []
     for page in sorted(folder.rglob("*.html")):
         rel = page.relative_to(folder).as_posix()
@@ -1067,10 +1074,14 @@ def main(argv):
                 or ".." in pathlib.PurePosixPath(served).parts:
             print("usage: site_check.py --served DIR [--root DIR]   (the built folder the deploy publishes, relative to the site)")
             return 2
-        problems = _public_comments(pathlib.Path(root or "."), {"public_comments": served}, served=True)
+        base = pathlib.Path(root or ".")
+        problems = _public_comments(base, {"public_comments": served}, served=True)
+        feats, _ = _features(base)   # site-kit#519: a site whose hero_every_page names this folder has its heroes read here too
+        if isinstance(feats, dict) and feats.get("hero_every_page") == served:
+            problems += _heroes(base, feats, served=True)
         for p in problems:
             print(f"FAIL {p}")
-        print("site_check --served: " + ("OK" if not problems else f"{len(problems)} problem(s): a served file is public (site-kit#735)."))
+        print("site_check --served: " + ("OK" if not problems else f"{len(problems)} problem(s): a served file is public (site-kit#735), and with hero_every_page every page opens with a hero (site-kit#519)."))
         return 1 if problems else 0
     if "--brain" in argv and (cat_path is not None or repo is not None):
         print("usage: site_check.py --brain [--root DIR] runs only the brain checks; with --catalog or --repo, run the full check without --brain")
@@ -1084,7 +1095,7 @@ def main(argv):
     if not cat_path or not repo or root == "":
         print("usage: site_check.py --catalog catalog.json --repo owner/name [--root DIR]   (--repo names the site from the catalog's registry; CI passes $GITHUB_REPOSITORY)")
         print("       site_check.py --brain [--root DIR]   (only SOUL.md, its style guide and readable memory names, for a site with no catalog entry)")
-        print("       site_check.py --served DIR [--root DIR]   (only the comment rule, on a built folder, after the deploy's build)")
+        print("       site_check.py --served DIR [--root DIR]   (the comment rule and, with hero_every_page naming it, the heroes, on a built folder after the deploy's build)")
         return 2
     try:
         catalog = json.loads(pathlib.Path(cat_path).read_text())
