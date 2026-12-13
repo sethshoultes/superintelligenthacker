@@ -119,7 +119,7 @@ def font_names(brand_rec):
     return out
 
 
-USES = ("sk-layout-stacked", "sk-logo", "sk-logo-large", "sk-style-link", "sk-title_size-small", "sk-size-small", "sk-size-medium", "sk-cta_style-link", "sk-columns-two", "sk-columns-three", "sk-lone-wide", "sk-link_style-link", "sk-style-dark", "sk-style-quote", "sk-stars", "sk-menu", "sk-footer-columns", "sk-footer-row", "/img/hero/", "wp-element-caption", "sk-align-start")   # the classes a section of this page may carry, each with its rule in look()
+USES = ("sk-layout-stacked", "sk-logo", "sk-logo-large", "sk-style-link", "sk-title_size-small", "sk-size-small", "sk-size-medium", "sk-cta_style-link", "sk-columns-two", "sk-columns-three", "sk-lone-wide", "sk-link_style-link", "sk-style-dark", "sk-style-quote", "sk-stars", "sk-menu", "sk-footer-columns", "sk-footer-row", "/img/hero/", "wp-element-caption", "sk-align-start", "sk-style-note")   # the classes a section of this page may carry, each with its rule in look()
 
 
 def hero_then_text(sections):
@@ -606,6 +606,9 @@ def look(brand_rec, bands_used=(), uses=()):
                 pairs.append(((f".sk-band-{name}.sk-style-dark",), bands[name]["ink"], bands[name]["ground"]))
         for sels, bg, fg in pairs:
             rules.append(",".join(f"{s} .wp-block-button__link" for s in sels) + f"{{background:{bg};color:{fg}}}")
+    if "sk-style-note" in uses:   # site-kit#793: a credit or footnote line, small and in the band's own ink: no fade, as the
+        # muted colour has no pair the brand check holds (herdos#4569 faded small print to 4.14:1)
+        rules.append(".sk-style-note p{font-size:.875rem;line-height:1.45;margin-block:.5rem}")
     if "sk-style-quote" in uses:
         rules.append(".sk-style-quote .wp-block-quote{border-left:0;padding-left:0;text-align:center}"
                      ".sk-style-quote .wp-block-quote p{font-family:var(--sk-font-display,inherit);font-style:italic}")

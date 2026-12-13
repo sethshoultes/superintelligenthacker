@@ -470,20 +470,20 @@
     },
     {
       "name": "forms",
-      "version": "0.2.0",
-      "about": "A form the site's owner defines once on Key, shown on any page under the members gate and saved for the signed-in member (sethshoultes/doorman#130). It runs behind the members gate, so only a member the gate lets in ever reaches it, and it refuses to serve (a 503) on a path the gate doesn't cover. It keeps nothing itself: Key holds the form and each member's answer, sealed, and checks the member's token again on every read and save. A plain HTML form that works with no JavaScript. Never cached, never indexed, never a twin, sitemap entry or llms line. Holds no key: only the name of the Pages secret that holds the app's secret key.",
+      "version": "0.3.0",
+      "about": "A form the site's owner defines once on Key, shown on any page under the members gate and saved for the signed-in member (sethshoultes/doorman#130). It runs behind the members gate, so only a member the gate lets in ever reaches it, and it refuses to serve (a 503) on a path the gate doesn't cover. It keeps nothing itself: Key holds the form and each member's answer, sealed, and checks the member's token again on every read and save. A plain HTML form that works with no JavaScript. Never cached, never indexed, never a twin, sitemap entry or llms line. Holds no key: only the name of the Pages secret that holds the app's secret key. 0.3.0 adds a public slot mode (site-kit#764): render(config) fills a page slot with a plain HTML form from the slot's own config file, its fields in Key's FormField shape plus email, tel, number and url, posting only to an https host the config lists in action_hosts. No script, no edge and no members gate; a hidden company field is the honeypot, and rate limits, spam checks and storage are the receiver's. A site that uses only the public mode sets no forms or app, and its edge never loads the members half.",
       "hooks": [],
       "filters": [],
       "edge": true,
-      "assets": [],
+      "assets": [
+        "assets/forms.css"
+      ],
       "settings": {
         "forms": {
-          "type": "string",
-          "required": true
+          "type": "string"
         },
         "app": {
-          "type": "string",
-          "required": true
+          "type": "string"
         },
         "api": {
           "type": "string",
@@ -495,10 +495,10 @@
         }
       },
       "readme": "plugins/forms/README.md",
-      "hash": "8961961075b000ff927dbbd345eb861d682fe82631da307a153ef6226161a4b9",
+      "hash": "936f9743e189a8dcb7744dc997bf93cb0e0f4f59597d13614b03fd0c7d85d3d9",
       "used_by": {
         "redrockmqg": {
-          "version": "0.2.0",
+          "version": "0.3.0",
           "current": true
         }
       }
@@ -1156,7 +1156,7 @@
     },
     {
       "name": "preview-feedback",
-      "version": "0.20.3",
+      "version": "0.20.4",
       "about": "A Feedback button on a site's preview links, its review links and the site agent's Studio. The person clicks Feedback, clicks the spot that needs work and types what should change. On a preview, the note is saved as a pin and posted on the branch's pull request with the page, the element and a picture of the spot; in the Studio, it tells the Studio which element was clicked, and the Studio opens its own conversation card over that spot. On the live site it loads only for a review link, for ?preview=true (a note then needs the site agent's sign-in, by a person with a grant), or inside the Studio's frame, where it shows nothing until the Studio greets it. A site turns it on with plugin-sync; its settings (site, agent, studio, pages_project) come from its plugin config, which site_sync fills from the registry, and a FEEDBACK_* variable that is set overrides each (README).",
       "hooks": [],
       "filters": [],
@@ -1181,66 +1181,66 @@
         }
       },
       "readme": "plugins/preview-feedback/README.md",
-      "hash": "f4ce3065793907150016d55d69db34d3c1f840369f7f4df969957af3d63cdf3b",
+      "hash": "e2826c1f0d44b50fe79c50e618fa43842e04e5d229196b12712a556dd6c7969d",
       "used_by": {
         "ai-with-me": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "diecaststuntdad": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "fartranker": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "foo": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "foo-customer": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "key": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "mywebsitememory": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "redrockmqg": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "sethshoultes-com": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "smores": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "stampwithshelly": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "superintelligentfamily": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "superintelligenthacker": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "swsmanagementservices": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         },
         "trenzbarbershop": {
-          "version": "0.20.3",
+          "version": "0.20.4",
           "current": true
         }
       }
@@ -1839,6 +1839,16 @@
     },
     {
       "kind": "image",
+      "name": "family-hero",
+      "scope": "shared",
+      "scope_reason": "",
+      "used_for": "the comic hero at the top of a family page: superintelligentmemory.com /built/ and /adventure/, superintelligentfamily.com /cast/, stampwithshelly.com /privacy/",
+      "result": "https://superintelligentmemory.com/built/ , https://superintelligentmemory.com/adventure/ , https://superintelligentfamily.com/cast/ (the live pages show the pictures)",
+      "score": "mywebsitememory#83 APPROVE 9/9/9 and 8/8/8 (2026-12-12); superintelligentfamily#59 APPROVE 8/9/8 (2026-12-12). Checks: matches the site's other heroes, no letters anywhere, the page's story still starts near the top on a phone.",
+      "path": "recipes/image/family-hero.md"
+    },
+    {
+      "kind": "image",
       "name": "place-hero",
       "scope": "shared",
       "scope_reason": "",
@@ -2113,7 +2123,7 @@
       "plugins": {
         "agent-files": "0.3.1",
         "posthog": "0.1.1",
-        "preview-feedback": "0.20.3",
+        "preview-feedback": "0.20.4",
         "redirects": "0.1.0",
         "waitlist": "0.3.0",
         "webmcp": "0.3.1"
@@ -2140,7 +2150,7 @@
       "repo": "sethshoultes/diecaststuntdad-site",
       "plugins": {
         "radar": "0.3.0",
-        "preview-feedback": "0.20.3"
+        "preview-feedback": "0.20.4"
       },
       "baseline": {
         "plugins": [],
@@ -2165,7 +2175,7 @@
       "plugins": {
         "radar": "0.3.0",
         "agent-files": "0.3.1",
-        "preview-feedback": "0.20.3"
+        "preview-feedback": "0.20.4"
       },
       "baseline": {
         "plugins": [],
@@ -2200,7 +2210,7 @@
         "hero-character": "0.4.0",
         "monthly-edition": "0.4.1",
         "post-nav": "0.2.0",
-        "preview-feedback": "0.20.3",
+        "preview-feedback": "0.20.4",
         "series": "0.2.0",
         "theme-picker": "0.2.0",
         "time-of-day": "0.1.1",
@@ -2238,7 +2248,7 @@
       "plugins": {
         "radar": "0.3.0",
         "agent-files": "0.3.1",
-        "preview-feedback": "0.20.3"
+        "preview-feedback": "0.20.4"
       },
       "baseline": {
         "plugins": [],
@@ -2267,7 +2277,7 @@
         "time-of-day": "0.1.1",
         "adventure": "0.1.6",
         "official-embed": "0.3.0",
-        "preview-feedback": "0.20.3",
+        "preview-feedback": "0.20.4",
         "webmcp": "0.3.1"
       },
       "baseline": {
@@ -2305,7 +2315,7 @@
         "time-of-day": "0.1.1",
         "adventure": "0.1.6",
         "official-embed": "0.3.0",
-        "preview-feedback": "0.20.3",
+        "preview-feedback": "0.20.4",
         "webmcp": "0.3.1"
       },
       "baseline": {
@@ -2337,9 +2347,9 @@
         "radar": "0.3.0",
         "agent-files": "0.3.1",
         "members": "0.4.0",
-        "forms": "0.2.0",
+        "forms": "0.3.0",
         "dues-admin": "0.2.0",
-        "preview-feedback": "0.20.3",
+        "preview-feedback": "0.20.4",
         "paypal-button": "0.4.1",
         "official-embed": "0.3.0"
       },
@@ -2374,7 +2384,7 @@
         "hero-scenes": "0.1.1",
         "sitemap-check": "0.1.0",
         "webmcp": "0.3.1",
-        "preview-feedback": "0.20.3"
+        "preview-feedback": "0.20.4"
       },
       "baseline": {
         "plugins": [],
@@ -2403,7 +2413,7 @@
         "location-picker": "1.0.3",
         "map": "0.3.5",
         "quickfind": "0.1.2",
-        "preview-feedback": "0.20.3",
+        "preview-feedback": "0.20.4",
         "radar": "0.3.0",
         "talk": "0.5.9"
       },
@@ -2452,7 +2462,7 @@
         "radar": "0.3.0",
         "agent-files": "0.3.1",
         "members": "0.4.0",
-        "preview-feedback": "0.20.3",
+        "preview-feedback": "0.20.4",
         "webmcp": "0.3.1",
         "posthog": "0.1.1"
       },
@@ -2478,7 +2488,7 @@
       "repo": "sethshoultes/superintelligentfamily",
       "plugins": {
         "agent-files": "0.3.1",
-        "preview-feedback": "0.20.3",
+        "preview-feedback": "0.20.4",
         "webmcp": "0.3.1"
       },
       "baseline": {
@@ -2504,7 +2514,7 @@
       "plugins": {
         "agent-files": "0.3.1",
         "official-embed": "0.3.0",
-        "preview-feedback": "0.20.3",
+        "preview-feedback": "0.20.4",
         "webmcp": "0.3.1"
       },
       "baseline": {
@@ -2530,7 +2540,7 @@
       "plugins": {
         "agent-files": "0.3.1",
         "posthog": "0.1.1",
-        "preview-feedback": "0.20.3"
+        "preview-feedback": "0.20.4"
       },
       "baseline": {
         "plugins": [],
@@ -2556,7 +2566,7 @@
         "radar": "0.3.0",
         "agent-files": "0.3.1",
         "map": "0.3.5",
-        "preview-feedback": "0.20.3"
+        "preview-feedback": "0.20.4"
       },
       "baseline": {
         "plugins": [],

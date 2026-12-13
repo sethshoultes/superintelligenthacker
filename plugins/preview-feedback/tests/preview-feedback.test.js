@@ -7,7 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { previewAlias, branchAlias, previewFeedback, commentBody, handle, settings, reviewName, SLOT, fillSlot, studioOrigins } from "../functions/preview-feedback.js";
-import { previewFlag, previewState, takePreview, exitPreview, savePin, sentText, signInUrl, newNonce, takeCode, startState, swapCode, PREVIEW_COOKIE, acceptSession, acceptStudio, holding, showChange, clientConfig, pinTarget, takeReviewToken, frameMessage, framePins, frameContext, studioPoint, postNote, TEXT_CAP, byline, closeOn, frameHeight, cardSpot, cardCandidates, pickSpot, pfColours, labelFor, PHONE, HINT_MS, frameBlocked, frameTrouble, FRAME_WAIT_MS, sheetScroll, footColour, liftFor, shortLabel, LABEL_CAP } from "../assets/client.js";
+import { previewFlag, previewState, takePreview, exitPreview, savePin, sentText, signInUrl, newNonce, takeCode, startState, swapCode, PREVIEW_COOKIE, acceptSession, acceptStudio, holding, showChange, clientConfig, pinTarget, takeReviewToken, frameMessage, framePins, frameContext, changeLine, studioPoint, postNote, TEXT_CAP, byline, closeOn, frameHeight, cardSpot, cardCandidates, pickSpot, pfColours, labelFor, PHONE, HINT_MS, frameBlocked, frameTrouble, FRAME_WAIT_MS, sheetScroll, footColour, liftFor, shortLabel, LABEL_CAP } from "../assets/client.js";
 import { existsSync } from "node:fs";
 
 // site-kit#155: the site agent's origin is the site's FEEDBACK_AGENT, never a constant. The tests use a host of their own,
@@ -1554,4 +1554,26 @@ test("site-kit#701: a saved live note says its job, only when it is a plain shor
     assert.strictEqual(sentText({ posted: true, job }), "Sent to the team. Thank you.", String(job));
   }
   assert.strictEqual(sentText({ posted: false, why: "this review link has ended" }), "Not sent: this review link has ended.");
+});
+
+test("site-kit#25: a change's state from the list frame becomes the pin's status line; done carries Reload", () => {
+  const m = (state, job = "0a1b2c3d") => changeLine({ type: "pf-change-state", job, state });
+  assert.deepStrictEqual(m("queued"), { text: "Change requested. It's waiting its turn.", reload: false });
+  assert.deepStrictEqual(m("working"), { text: "Working on your change.", reload: false });
+  assert.deepStrictEqual(m("done"), { text: "Your change is done.", reload: true });
+  assert.strictEqual(m("stopped").reload, false);
+  assert.match(m("stopped").text, /Pin it again/);
+  assert.strictEqual(m("published"), null, "an unknown state says nothing");
+  assert.strictEqual(m("done", "../../x"), null, "a job id only");
+  assert.strictEqual(m("done", "0A1B2C3D"), null);
+  assert.strictEqual(changeLine({ type: "pf-posted", job: "0a1b2c3d", state: "done" }), null);
+  assert.strictEqual(changeLine(null), null);
+});
+
+test("site-kit#25: after pf-changed the page asks its hidden list frame (not the closed compose card) to watch the job", () => {
+  const src = readFileSync(new URL("../assets/client.js", import.meta.url), "utf8");
+  assert.match(src, /status\(job \? `Change requested[^\n]*\n\s*watchInFrame\(job\);/, "pf-changed starts the watch");
+  assert.match(src, /lister\?\.win\?\.postMessage\(\{ type: "pf-watch", job \}, AGENT\)/, "to the list frame, at the agent's exact origin");
+  assert.match(src, /const changed = changeLine\(frameMessage\(event, lister\?\.win\)\);/, "answers are read only from the list frame's own window and origin");
+  assert.match(src, /b\.addEventListener\("click", \(\) => location\.reload\(\)\)/);
 });

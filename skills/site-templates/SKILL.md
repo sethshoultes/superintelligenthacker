@@ -399,6 +399,10 @@ by the `blog-writer` skill) is in `--root`, `build.py` builds it to the `post` p
   The post's byline and the date-and-writer line under each card on `/blog/` are one `<span class="post-byline">` in a
   plain `<p>`, so a site's theme styles both as one line.
 - **`/blog/feed.xml`**: Atom 1.0, the same posts.
+- **Month pages (site-kit#514)**, only when `.sitekit/plugins.json` sets `monthly-edition`'s `"menu": "months"`: a page per
+  month with a published post, at `/blog/<yyyy>/<mm>/`, titled with the month ("December 2026"), in no menu. Its main is
+  the plugin's empty marker, which the plugin fills with that month's theme and posts, newest first; the issue menu links
+  each one. A month with no posts gets no page.
 - **The build stops**, writing nothing, on an author not in `data/writers.json`, a bad slug, a published image without
   `image_alt`, or a post without an image while `post_images` is on (`.sitekit/features.json`, on by default). The field
   rules are `blog-writer`'s own functions. A post's title may run to 120 characters, `blog-writer`'s limit.

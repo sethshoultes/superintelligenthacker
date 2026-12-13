@@ -833,7 +833,7 @@
   },
   "text": {
    "name": "text",
-   "version": "1.2",
+   "version": "1.3",
    "title": "Text: running words, in parts that each may have a subheading, a paragraph and a picture",
    "props": {
     "heading": {
@@ -862,6 +862,12 @@
        "values": [
         "small",
         "medium"
+       ]
+      },
+      "style": {
+       "type": "choice",
+       "values": [
+        "note"
        ]
       }
      }

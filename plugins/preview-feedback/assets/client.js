@@ -746,12 +746,51 @@ export function framePins(d, path = location.pathname) {
   return d.pins.filter((p) => p && typeof p === "object" && typeof p.selector === "string");
 }
 
+// The change jobs this page asked the site agent to make, watched by the hidden list frame, which stays open
+// after the compose card closes. The frame answers pf-change-state {job, state} for the session's own jobs only.
+const watched = new Set();
+const JOB = /^[0-9a-f]{8}$/;
+function watchInFrame(job) {
+  if (!JOB.test(job) || watched.has(job)) return;
+  watched.add(job);
+  if (!lister) listInFrame();
+  const ask = () => lister?.win?.postMessage({ type: "pf-watch", job }, AGENT);
+  if (lister.win) ask();
+  else lister.el.addEventListener("load", ask, { once: true });   // after listInFrame's own load handler sets win
+}
+
+// The status line for a change's new state, or null for anything else. done carries a Reload: the preview rebuilt on
+// this same address.
+export function changeLine(d) {
+  if (!d || d.type !== "pf-change-state" || typeof d.job !== "string" || !JOB.test(d.job)) return null;
+  return {
+    queued: { text: "Change requested. It's waiting its turn.", reload: false },
+    working: { text: "Working on your change.", reload: false },
+    done: { text: "Your change is done.", reload: true },
+    stopped: { text: "That change stopped before it was made. Pin it again to ask once more.", reload: false },
+  }[d.state] || null;
+}
+
+function showChangeState(line) {
+  status(line.text);
+  if (!line.reload) return;
+  const b = el("button", { pointerEvents: "auto", marginLeft: "8px", padding: "2px 10px", minHeight: "32px", borderRadius: "999px", border: `1px solid ${T.line}`, background: T.accent, color: T.onAccent, fontFamily: T.font, cursor: "pointer" }, "Reload");
+  b.type = "button";
+  b.addEventListener("click", () => location.reload());
+  ui.status.append(b);
+}
+
 function onFrame(event) {
   const listed = framePins(frameMessage(event, lister?.win));
   if (listed) {
     clearMarkers();
     ui.pins = listed;
     listed.forEach((p, i) => marker(i + 1, p));
+    return;
+  }
+  const changed = changeLine(frameMessage(event, lister?.win));
+  if (changed) {
+    showChangeState(changed);
     return;
   }
   const d = frameMessage(event);
@@ -775,6 +814,7 @@ function onFrame(event) {
     closeFrame();
     const job = typeof d.job === "string" ? d.job.slice(0, 40) : "";
     status(job ? `Change requested (job ${job}). The preview updates when it's done.` : "Change requested. The preview updates when it's done.");
+    watchInFrame(job);
   }
   if (d.type === "pf-resolved") {
     closeFrame();
