@@ -25,7 +25,10 @@ the owner's approval binding.
     "memory_lines": true | false, "hero_every_page": "dist" (optional: the built folder; every page there opens with a hero, site-kit#519; where CI does not build, a deploy step runs `site_check.py --served dist` after the build),
     "cast_bylines": "dist", "cast_site": "key" (optional, site-kit#521: every built page's author is a cast author for the site,
     and no cast name sits in a testimonial; the cast itself, .sitekit/cast.json from the kit's catalog/cast.json, is checked
-    whenever a family site has it),
+    whenever a family site has it; where CI does not build, a deploy step runs `site_check.py --served dist` after the build),
+    "page_build": {"command": "<the build>", "out": "dist"} (optional, site-kit#786: on a rollout's pull request the vendored
+    page-diff workflow builds the base and the head with it and compares the built pages, so a release that changes no page
+    skips the designer hold),
     "committed_build": "python3 scripts/build.py" (site-kit#657: the site commits its build; a release that changes one of its
     plugins is labelled needs-build for its owner to rebuild. Required once functions/_plugins.js is a generated file, site-kit#697),
     "site_only": [ {"kind": "plugin|function|page_type", "name": "...", "proposal": "site-kit#N|existing", "why": "..."} ] }
@@ -61,6 +64,8 @@ CODE = (".js", ".mjs", ".ts", ".tsx", ".jsx")
 # `export /* c */ const onRequest`) or exports something while using a \u or \x escape, or a string export name (`export { h as "..." }`), either of which could spell it. A helper module that
 # only has a comment about onRequest is counted too; list it, or reword the comment.
 ROUTE = re.compile(r"onRequest|\bexport\b[\s\S]*\\[ux][0-9a-fA-F{]|\bexport(?:[\s\ufeff]|/\*[\s\S]*?\*/|//[^\n]*)*[*{]")
+#: site-kit#786: "page_build"'s built folder, the same shape page_diff.py takes (relative, no .., nothing a shell reads)
+PAGE_OUT = re.compile(r"(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+/?\Z")
 KEYS = ("site", "soul", "style_guide", "plugins_dir", "functions_dirs", "page_types_file")
 
 
@@ -150,6 +155,11 @@ def _features(root):
                                        and ".." not in pathlib.PurePosixPath(f["public_comments"]).parts):
         bad.append('.sitekit/features.json "public_comments" must be the folder the site serves, relative to the site: "." for a static '
                    'site served as it is, or its built folder, like "dist" (site-kit#735)')
+    if "page_build" in f and not (isinstance(f["page_build"], dict) and set(f["page_build"]) == {"command", "out"}
+                                  and isinstance(f["page_build"]["command"], str) and f["page_build"]["command"].strip()
+                                  and isinstance(f["page_build"]["out"], str) and PAGE_OUT.fullmatch(f["page_build"]["out"])
+                                  and ".." not in f["page_build"]["out"].split("/")):
+        bad.append('.sitekit/features.json "page_build" must be {"command": "<the build>", "out": "<the built folder, like dist>"} (site-kit#786)')
     if "committed_build" in f and not (isinstance(f["committed_build"], str) and f["committed_build"].strip()):
         bad.append('.sitekit/features.json "committed_build" must be the build command, like "python3 scripts/build.py" (site-kit#657)')
     if "page_types_file" in f and not (f["page_types_file"] is None or (isinstance(f["page_types_file"], str) and f["page_types_file"])):
@@ -323,9 +333,11 @@ def cast_problems(text, where="catalog/cast.json"):
     return out
 
 
-def _cast(root, f):
+def _cast(root, f, served=False):
     """The synced cast, checked on every family site that has it; and with "cast_bylines" naming the built folder, every built
-    page's author meta is a cast author's byline for this site, and no cast name sits in a testimonial."""
+    page's author meta is a cast author's byline for this site, and no cast name sits in a testimonial. Where CI does not
+    build, the folder may be missing only when a deploy step runs `site_check.py --served <folder>` after the build, as
+    hero_every_page does (site-kit#519); that run reads the bylines."""
     path = root / ".sitekit" / "cast.json"
     if not path.is_file():
         return [] if not f.get("cast_bylines") else ['cast_bylines: .sitekit/cast.json is missing; run site_sync.py sync (site-kit#521)']
@@ -342,7 +354,12 @@ def _cast(root, f):
     names = sorted({e["name"] for e in cast.values()}, key=len, reverse=True)
     folder = root / built
     if not folder.is_dir():
-        return [f"cast_bylines: {built}/ is missing; build the site first (site-kit#521)"]
+        if served:
+            return [f'--served: "{built}" does not exist; run it after the build that writes it (site-kit#521)']
+        if _served_step(root, built):
+            return []
+        return [f"cast_bylines: {built}/ is missing; build the site first, or add a step after the build in the site's deploy "
+                f"workflow: python3 -I .sitekit/site_check.py --served {built} (site-kit#521)"]
     for page in sorted(folder.rglob("*.html")):
         if page.is_symlink():
             continue
@@ -1079,9 +1096,11 @@ def main(argv):
         feats, _ = _features(base)   # site-kit#519: a site whose hero_every_page names this folder has its heroes read here too
         if isinstance(feats, dict) and feats.get("hero_every_page") == served:
             problems += _heroes(base, feats, served=True)
+        if isinstance(feats, dict) and feats.get("cast_bylines") == served:   # site-kit#521: the bylines, the same way
+            problems += _cast(base, feats, served=True)
         for p in problems:
             print(f"FAIL {p}")
-        print("site_check --served: " + ("OK" if not problems else f"{len(problems)} problem(s): a served file is public (site-kit#735), and with hero_every_page every page opens with a hero (site-kit#519)."))
+        print("site_check --served: " + ("OK" if not problems else f"{len(problems)} problem(s): a served file is public (site-kit#735), with hero_every_page every page opens with a hero (site-kit#519), and with cast_bylines every byline is a cast author (site-kit#521)."))
         return 1 if problems else 0
     if "--brain" in argv and (cat_path is not None or repo is not None):
         print("usage: site_check.py --brain [--root DIR] runs only the brain checks; with --catalog or --repo, run the full check without --brain")
@@ -1095,7 +1114,7 @@ def main(argv):
     if not cat_path or not repo or root == "":
         print("usage: site_check.py --catalog catalog.json --repo owner/name [--root DIR]   (--repo names the site from the catalog's registry; CI passes $GITHUB_REPOSITORY)")
         print("       site_check.py --brain [--root DIR]   (only SOUL.md, its style guide and readable memory names, for a site with no catalog entry)")
-        print("       site_check.py --served DIR [--root DIR]   (the comment rule and, with hero_every_page naming it, the heroes, on a built folder after the deploy's build)")
+        print("       site_check.py --served DIR [--root DIR]   (the comment rule and, with hero_every_page or cast_bylines naming it, the heroes and bylines, on a built folder after the deploy's build)")
         return 2
     try:
         catalog = json.loads(pathlib.Path(cat_path).read_text())

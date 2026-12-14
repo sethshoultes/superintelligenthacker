@@ -87,7 +87,8 @@ def build(record, brand_rec, origin, out, root=".", publish=False, assets=None, 
     blocks = layout.load_blocks()
     types = json.loads(layout.PAGE_TYPES.read_text(encoding="utf-8"))
     posts = blog.load(root)   # site-kit#321: data/blog.json's published posts become pages of the record, checked with it
-    record = blog.with_pages(record, posts)
+    months = edition_months(root if plugins_root is None else plugins_root)   # site-kit#514: a page per month with posts
+    record = blog.with_pages(record, posts, months)
     library = doclib.load(root)   # site-kit#485: a product's synced help docs become /docs/ and a page each, checked with it
     record = doclib.with_pages(record, library)
     at = layout.build_time(publish=publish) if now is None else now   # one clock for the date gate and the events' past
@@ -115,7 +116,7 @@ def build(record, brand_rec, origin, out, root=".", publish=False, assets=None, 
         except family.FamilyError as e:
             raise layout.LayoutError(str(e)) from None
     bodies = {p["path"]: serialize.to_html(serialize.page(record, p["path"], blocks, types, brand_rec), site, p["path"]) for p in record["pages"]}
-    added = {**blog.main(posts), **doclib.main(library), **events.main(calendar, home="/" in bodies)}
+    added = {**blog.main(posts, months), **doclib.main(library), **events.main(calendar, home="/" in bodies)}
     for path, extra_html in added.items():
         bodies[path] = blog.place(bodies[path], extra_html, len(bodies[path]))
     try:
@@ -511,6 +512,19 @@ def into_body_end(doc, html):
     """`html` on its own lines just before the page's last `</body>` (a page plugin's body.end, site-kit#555)."""
     at = doc.rfind("</body>")
     return doc if at < 0 else f"{doc[:at]}{html}\n{doc[at:]}"
+
+
+def edition_months(root):
+    """site-kit#514: True when .sitekit/plugins.json sets monthly-edition's "menu" to "months", so the blog gets a page per
+    month with posts for the plugin's month links to land on. A file that can't be read is left to with_page_plugins, which
+    stops the build on it by name."""
+    conf = pathlib.Path(root) / ".sitekit" / "plugins.json"
+    try:
+        settings = json.loads(conf.read_text(encoding="utf-8")) if conf.is_file() else {}
+    except (OSError, ValueError):
+        return False
+    pick = settings.get(blog.MONTHS_PLUGIN) if isinstance(settings, dict) else None
+    return isinstance(pick, dict) and pick.get("menu") == "months"
 
 
 def with_page_plugins(docs, root, posts=(), slots=None, pictures=None, origin=""):

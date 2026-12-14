@@ -116,7 +116,7 @@ def _node(node, props, item, anchor=None, kind=None, linked=frozenset()):
         slot = f("slot") if "slot" in node else None
         if slot is not None and not layout.SLOT_NAME.fullmatch(slot):
             raise layout.LayoutError(f"slot name {slot!r} is not 1 to 40 lowercase letters, digits and hyphens")
-        picked = [f"sk-size-{item['size']}"] if isinstance(item, dict) and isinstance(item.get("size"), str) else []   # an item's choice (site-kit#243)
+        picked = [f"sk-{k}-{item[k]}" for k in ("size", "style") if isinstance(item, dict) and isinstance(item.get(k), str)]   # an item's choices (site-kit#243, #793)
         names = " ".join(n for n in (kind, f"{SLOT_CLASS}{slot}" if slot else None, *picked) if n)
         attrs = {k: v for k, v in (("tagName", tag if tag != "div" else None), ("anchor", anchor), ("className", names)) if v}
         ident = f' id="{escape(anchor)}"' if anchor else ""

@@ -746,12 +746,61 @@ export function framePins(d, path = location.pathname) {
   return d.pins.filter((p) => p && typeof p === "object" && typeof p.selector === "string");
 }
 
+// The change jobs this page asked the site agent to make, watched by the hidden list frame, which stays open
+// after the compose card closes. The frame answers pf-change-state {job, state} for the session's own jobs only.
+const watched = new Set();
+const JOB = /^[0-9a-f]{8}$/;
+function watchInFrame(job) {
+  if (!JOB.test(job) || watched.has(job)) return;
+  watched.add(job);
+  if (!lister) listInFrame();
+  const ask = () => lister?.win?.postMessage({ type: "pf-watch", job }, AGENT);
+  if (lister.win) ask();
+  else lister.el.addEventListener("load", ask, { once: true });   // after listInFrame's own load handler sets win
+}
+
+// The status line for a change's new state, or null for anything else. done carries a Reload: the preview rebuilt on
+// this same address.
+export function changeLine(d) {
+  if (!d || d.type !== "pf-change-state" || typeof d.job !== "string" || !JOB.test(d.job)) return null;
+  return {
+    queued: { text: "Change requested. It's waiting its turn.", reload: false },
+    working: { text: "Working on your change.", reload: false },
+    done: { text: "Your change is done.", reload: true },
+    stopped: { text: "That change stopped before it was made. Pin it again to ask once more.", reload: false },
+  }[d.state] || null;
+}
+
+// The undo jobs this page filed: their done line says the change is undone, and offers no Undo of its own.
+const undos = new Set();
+
+function showChangeState(line, job) {
+  const undo = undos.has(job);
+  status(undo && line.reload ? "The change is undone." : line.text);
+  if (!line.reload) return;
+  const pill = (text, onClick) => {
+    const b = el("button", { pointerEvents: "auto", marginLeft: "8px", padding: "2px 10px", minHeight: "32px", borderRadius: "999px", border: `1px solid ${T.line}`, background: T.accent, color: T.onAccent, fontFamily: T.font, cursor: "pointer" }, text);
+    b.type = "button";
+    b.addEventListener("click", onClick);
+    ui.status.append(b);
+  };
+  pill("Reload", () => location.reload());
+  // Undo is asked and clicked inside the agent's frame (pf-undo), which holds the session, as resolving is.
+  if (!undo) pill("Undo", () => openFrame(card(scrollX + 12, scrollY + innerHeight - 220), (win) => win.postMessage({ type: "pf-undo", job }, AGENT)));
+}
+
 function onFrame(event) {
   const listed = framePins(frameMessage(event, lister?.win));
   if (listed) {
     clearMarkers();
     ui.pins = listed;
     listed.forEach((p, i) => marker(i + 1, p));
+    return;
+  }
+  const fromLister = frameMessage(event, lister?.win);
+  const changed = changeLine(fromLister);
+  if (changed) {
+    showChangeState(changed, fromLister.job);
     return;
   }
   const d = frameMessage(event);
@@ -775,6 +824,16 @@ function onFrame(event) {
     closeFrame();
     const job = typeof d.job === "string" ? d.job.slice(0, 40) : "";
     status(job ? `Change requested (job ${job}). The preview updates when it's done.` : "Change requested. The preview updates when it's done.");
+    watchInFrame(job);
+  }
+  // The reviewer's click in the frame filed an undo; it is watched like the change it undoes.
+  if (d.type === "pf-undone") {
+    closeFrame();
+    if (d.ok && typeof d.undo === "string" && JOB.test(d.undo)) {
+      undos.add(d.undo);
+      status("Undo requested. The preview updates when it's done.");
+      watchInFrame(d.undo);
+    }
   }
   if (d.type === "pf-resolved") {
     closeFrame();

@@ -118,6 +118,25 @@ def url(p):
     return f"{INDEX}{p['slug']}/"
 
 
+#: The plugin whose "menu": "months" setting gives the blog a page per month with posts (site-kit#514).
+MONTHS_PLUGIN = "monthly-edition"
+
+
+def month_pages(blog):
+    """{"/blog/<yyyy>/<mm>/": "<yyyy>-<mm>"} for every month with a published post, newest first: the month pages
+    monthly-edition's issue menu links when its "menu" is "months" (site-kit#514). The plugin fills each page's marker."""
+    out = {}
+    for p in blog["posts"]:
+        month = p["date"][:7]
+        out.setdefault(f"{INDEX}{month[:4]}/{month[5:]}/", month)
+    return out
+
+
+def month_name(month):
+    d = datetime.date.fromisoformat(month + "-01")
+    return f"{d:%B} {d.year}"
+
+
 def bio(w):
     """Where a writer's bio is: their entry on /blog/."""
     return f"{INDEX}#writer-{w['id']}"
@@ -135,11 +154,12 @@ def join(record):
     return ctas[-1] if ctas else None
 
 
-def with_pages(record, blog):
+def with_pages(record, blog, months=False):
     """The record with a page for each post, in no menu, and a /blog/ page if it has none. Each post's one section is a
     copy of /blog/'s closing call to action, if it has one, so it renders and is styled as every section is; section ids
     are unique across the record, so the copy's id is made from the post's slug. layout.problems then checks them as it
-    checks every page."""
+    checks every page. With `months` (monthly-edition's "menu": "months", site-kit#514), a page per month with posts too,
+    in no menu, at /blog/<yyyy>/<mm>/."""
     if not blog["posts"]:
         return record
     pages = list(record["pages"])
@@ -149,6 +169,9 @@ def with_pages(record, blog):
     band = lambda p: [{**cta, "id": "join-" + hashlib.sha1(p["slug"].encode()).hexdigest()[:10]}] if cta else []   # noqa: E731
     pages += [{"path": url(p), "type": "post", "title": p["title"], "description": p["description"], "menu": "none",
                "sections": band(p)} for p in blog["posts"]]
+    if months:
+        pages += [{"path": path, "type": "page", "title": month_name(m), "description": f"The posts from {month_name(m)}.",
+                   "menu": "none", "sections": []} for path, m in month_pages(blog).items()]
     return {**record, "pages": pages}
 
 
@@ -173,9 +196,9 @@ def body_html(p):
     return "".join(parts)
 
 
-def main(blog):
+def main(blog, months=False):
     """{page path: the HTML the blog adds to that page's main}: each post's byline, picture, body and a link back to /blog/,
-    and /blog/'s list."""
+    and /blog/'s list. With `months`, each month page's empty marker, which monthly-edition fills (site-kit#514)."""
     if not blog["posts"]:
         return {}
     e, writers = serialize.escape, blog["writers"]
@@ -194,6 +217,8 @@ def main(blog):
                   f'<p>{e(w["bio"])}</p></div>' for w in writers.values())
     out[INDEX] = (f'<section class="wp-block-group posts">{cards}</section>\n'
                   f'<section class="wp-block-group writers"><h2 class="wp-block-heading">Who writes here</h2>{who}</section>')
+    if months:
+        out.update({path: f'<section data-edition-month="{m}"></section>' for path, m in month_pages(blog).items()})
     return out
 
 

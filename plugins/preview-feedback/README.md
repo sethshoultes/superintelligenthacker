@@ -153,7 +153,12 @@ session, so a script on the branch can't post as the reviewer.
   sends `/__feedback/pins/resolve` a resolve ticket naming the pin; the edge takes the id from the ticket.
 - **Make this change** (site-kit#25, 0.4.1): `pf-compose`'s context also carries the clicked element's text as shown (`innerText` since 0.4.2, so hidden
   text stays out; trimmed, at most 300 characters) for the frame's change request. The page shows `pf-changed {job}` as "Change requested". The text comes from
-  the branch's own page, so the agent treats it as data.
+  the branch's own page, so the agent treats it as data. Since 0.20.4 the page then sends its hidden list frame `pf-watch {job}`
+  (the compose card is gone by then; the list frame stays open), and draws each `pf-change-state {job, state}` from that frame
+  as the status line: waiting its turn, working, done with a Reload button (the preview rebuilt on the same address), or
+  stopped. The site agent answers only for the session's own change jobs on this preview (site-agent#312). Since 0.20.5 a done
+  line also offers Undo: it opens the agent's frame with `pf-undo {job}`, the reviewer clicks "Undo the change" there, and the
+  frame's `pf-undone {undo}` is watched the same way; the agent reverts exactly that change's commits (site-agent#313).
 - **Closing (site-agent#117, 0.5.3; site-agent#119, 0.5.4):** every card has an × in its top corner. Cancel, the × and
   the frame's own Cancel (`pf-cancelled`) close the card and end comment mode, so the page is usable again at once. Esc
   and a click outside a card close it only while it is empty: the page asks the frame (`pf-away`), which alone sees its

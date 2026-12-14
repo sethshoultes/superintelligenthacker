@@ -115,6 +115,10 @@ a.skip-link.screen-reader-text:focus { position: absolute; top: .5rem; left: .5r
 .work .wp-block-column { display: flex; flex-direction: column; }
 .work .wp-block-column > .wp-block-buttons { margin-top: auto; }   /* each card's button on its bottom edge, however long its words */
 .work .wp-block-column:only-child { flex: 0 1 22rem !important; margin-inline: auto; }   /* a lone piece stays one card wide, centred, never a full-width box */
+.work:not([class*="sk-columns-"]) > .wp-block-columns:not(:has(> .wp-block-column:only-child)) { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+   /* two or more pieces sit on a grid, so a piece left alone on the last row keeps its card's width instead of stretching across;
+      auto-fit, not auto-fill, so fewer pieces than fit on one row share the row (two cards each half, as before the grid)
+      instead of leaving empty tracks; a section that sets its own column count (sk-columns-two, sk-columns-three) keeps that count */
 .work .wp-block-image img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 0.5rem; }
 .work .wp-block-column .wp-block-heading { margin: 0.75rem 0 0.25rem; }
 .work .wp-block-column > :last-child { margin-bottom: 0; }
