@@ -8,7 +8,8 @@
 the rules any coding agent follows here (`.sitekit/AGENTS.md`, site-kit#484; a site with no root `AGENTS.md` or `CLAUDE.md`
 gets one pointing at it, written once and never over the site's own, and a central site gets neither),
 the CI workflow (`.github/workflows/site-check.yml`) and the merged-PR memory workflow with its script (`.github/workflows/site-memory.yml`,
-`.sitekit/memory_line.py`, site-kit#255), and on a family site (layout.json's footer or features.json "family": true, site-kit#428)
+`.sitekit/memory_line.py`, site-kit#255), the rollout's page check (`.github/workflows/page-diff.yml`, `.sitekit/page_diff.py`,
+site-kit#786), and on a family site (layout.json's footer or features.json "family": true, site-kit#428)
 the family list `.sitekit/family.json` and its check `.sitekit/family.py` (deleted again at the next sync once the site turns
 it off), out of site-kit at <ref>,
 and writes `.sitekit/kit.lock` with the commit
@@ -56,6 +57,10 @@ FILES = {                       # path in the site -> path in site-kit
     # site-kit#255: one memory line per merged pull request, in the site's brain.
     ".sitekit/memory_line.py": "scripts/memory_line.py",
     ".github/workflows/site-memory.yml": "templates/site-memory.yml",
+    # site-kit#786: on the rollout's own pull requests, build the base and the head and say whether any built page differs, so
+    # the job's designer hold fires only on a real page change (scripts/rollout.py page_diff_state).
+    ".sitekit/page_diff.py": "scripts/page_diff.py",
+    ".github/workflows/page-diff.yml": "templates/page-diff.yml",
     # site-kit#298: the theme loader and the chain, for a site-templates build's --functions (skills/site-templates/edge.py).
     ".sitekit/theme.py": "theme/theme.py",
     ".sitekit/chain.js": "theme/chain.js",
