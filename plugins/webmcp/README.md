@@ -64,6 +64,31 @@ serves `inlineTools(<its vendored page/webmcp.js>, block.tools)` from its own ro
 The tools' JSON has `<`, U+2028 and U+2029 escaped, so a tool's text can't end a `<script>` block even if a site inlines the
 script into one; it reads back as the same text (0.3.1, site-kit#687).
 
+## A single-page site
+
+Loading the script registers the tools, as on any site. In a single-page app the page doesn't reload when a visitor moves
+on, so the tools would stay registered on every route after the first. The script is a module, and from 0.4.0
+(site-kit#725) it exports two functions for that:
+
+- `unregister()` removes the tools the load registered, and only those. A second call does nothing.
+- `register(context = document.modelContext)` adds them again and returns its own `unregister()`.
+
+Both do nothing, and throw nothing, in a browser without the WebMCP API. Removal follows the WebMCP draft (Community Group
+report, 10 December 2026): `registerTool(tool, { signal })`, and aborting the signal unregisters the tool. The draft has no
+`unregisterTool`; where a browser has one (an earlier build), it is called too, and only for names this script
+registered: a name refused because another script holds it is never removed (0.4.1).
+
+Garage Door Science's case (garagedoorscience#1022): its tools belong to `/`, and it serves the script from its own route,
+`/assets/plugins/webmcp/webmcp.js`. A component on the home page:
+
+```js
+useEffect(() => {
+  let drop = () => {};
+  import("/assets/plugins/webmcp/webmcp.js").then((webmcp) => { webmcp.unregister(); drop = webmcp.register(); });
+  return () => drop(); // off the route: the tools go; back on it, the effect adds them again
+}, []);
+```
+
 ## Turning it on in a site
 
 1. From the site's repo root, run `<kit>/scripts/plugin-sync.sh webmcp <tag>`.
@@ -122,3 +147,12 @@ Nothing in `plugin.json`. There's no binding, variable or secret, and the config
   - `execute` posts to the endpoint and passes the signal;
   - an endpoint error comes back as `isError`;
   - with no WebMCP API, it registers nothing and makes no request.
+- `unregister` and `register` against a fake `modelContext` that follows the draft (site-kit#725):
+  - `unregister()` removes exactly the tools the load added, and leaves another script's;
+  - `register()` adds them back, and a second `unregister()` does nothing;
+  - its own abort isn't reported as a failed registration, but another refusal still is;
+  - an earlier build with `unregisterTool` and no signal has the tools removed by name, and a spent `unregister()` never
+    removes a later registration;
+  - on such a build, a name refused because another script holds it is never removed, and a registration still settling
+    when `unregister()` runs is removed only if it then succeeds (0.4.1);
+  - with no API, and in the unbuilt script, neither throws.
