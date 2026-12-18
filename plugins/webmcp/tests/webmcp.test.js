@@ -314,12 +314,14 @@ test("inlineTools escapes <, U+2028 and U+2029, so tool text can't close or brea
 
 test("an HTML site's build output is byte for byte what main's pageScript wrote before inlineTools was split out (site-kit#683)", async () => {
   // sha256 of each file plan() wrote for this fixture at main 0.2.0 (site-kit#712), from the real generator before the split.
+  // The script's own hash moved once on purpose, at 0.4.0, when page/webmcp.js gained register and unregister (site-kit#725),
+  // and at 0.4.1, when removal by name kept to the names this script registered.
   const d = site();
   const { errors, files } = await plan(d, cfg(BLOCK), { offline: true });
   assert.deepStrictEqual(errors, []);
   const got = Object.fromEntries(Object.entries(files).map(([f, t]) => [path.relative(d, f), createHash("sha256").update(t).digest("hex")]));
   assert.deepStrictEqual(got, {
-    [path.join("assets", "plugins", "webmcp", "webmcp.js")]: "b15118cb701281011c716255f0d5c54ad4fbe604633116e489c642c9ace19e8b",
+    [path.join("assets", "plugins", "webmcp", "webmcp.js")]: "38681270d8e9b50f544903de399987501aca648eb4b044dcc1d921dbdfb013aa",
     "index.html": "8b2d728fc793eee234a7f1865ed669d8fcf0b8410d3f28a3ed43f0815dc4b691",
     [path.join("tools", "a", "index.html")]: "8b2d728fc793eee234a7f1865ed669d8fcf0b8410d3f28a3ed43f0815dc4b691",
   });
@@ -332,4 +334,188 @@ test("inlineTools alone: a page source and the tools in, the script out, with on
   assert.strictEqual(inlineTools(readFileSync(PAGE_JS, "utf8"), [LLMS, AUDIT]), pageScript([LLMS, AUDIT]));
   assert.throws(() => inlineTools("no slot here", [LLMS]), /exactly once/);
   assert.throws(() => inlineTools("const TOOLS = [];const TOOLS = [];", [LLMS]), /exactly once/);
+});
+
+// site-kit#725: a single-page site drops the tools and adds them back. The fake follows the WebMCP draft (Community Group
+// report, 10 December 2026): registerTool(tool, { signal }) refuses a name already registered, and aborting the signal
+// removes the tool and rejects registerTool's promise with the signal's reason. It has no unregisterTool.
+function draftContext() {
+  const tools = new Map();
+  const modelContext = {
+    registerTool(tool, options = {}) {
+      if (tools.has(tool.name)) return Promise.reject(new DOMException(`${tool.name} is registered`, "InvalidStateError"));
+      if (options.signal?.aborted) return Promise.reject(options.signal.reason);
+      tools.set(tool.name, tool);
+      return new Promise((_, reject) => options.signal?.addEventListener("abort", () => {
+        tools.delete(tool.name);
+        reject(options.signal.reason);
+      }));
+    },
+  };
+  return { modelContext, names: () => [...tools.keys()].sort() };
+}
+async function loadModule(file, document) {
+  const saved = globalThis.document;
+  globalThis.document = document;
+  try {
+    return await import(`${pathToFileURL(file).href}?run=${Math.random()}`);
+  } finally {
+    globalThis.document = saved;
+  }
+}
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+async function warnings(fn) {
+  const saved = console.warn;
+  const said = [];
+  console.warn = (...args) => said.push(args.join(" "));
+  try {
+    await fn();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    console.warn = saved;
+  }
+  return said;
+}
+
+test("unregister removes exactly the tools the load added, register adds them back, and a second unregister does nothing", async () => {
+  const doc = draftContext();
+  doc.modelContext.registerTool({ name: "other_script" });
+  const said = await warnings(async () => {
+    const mod = await loadModule(built(), doc);
+    assert.deepEqual(doc.names(), ["audit", "llms_txt", "other_script"], "the load registers each tool once");
+    mod.unregister();
+    assert.deepEqual(doc.names(), ["other_script"], "only this script's tools go");
+    mod.unregister();
+    assert.deepEqual(doc.names(), ["other_script"]);
+    const drop = mod.register(doc.modelContext);
+    assert.deepEqual(doc.names(), ["audit", "llms_txt", "other_script"], "register adds them back");
+    drop();
+    drop();
+    assert.deepEqual(doc.names(), ["other_script"]);
+    const again = mod.register(doc.modelContext);
+    assert.deepEqual(doc.names(), ["audit", "llms_txt", "other_script"], "and again after a second round");
+    again();
+  });
+  assert.deepEqual(said, [], "our own abort is not reported as a failed registration");
+});
+
+test("register reads document.modelContext when it is called, as a page does on returning to a route", async () => {
+  const doc = draftContext();
+  const mod = await loadModule(built(), doc);
+  mod.unregister();
+  const saved = globalThis.document;
+  globalThis.document = doc;
+  try {
+    const drop = mod.register();
+    assert.deepEqual(doc.names(), ["audit", "llms_txt"]);
+    drop();
+  } finally {
+    globalThis.document = saved;
+  }
+  assert.deepEqual(doc.names(), []);
+});
+
+test("a refusal that isn't our abort is still reported, and unregister still works after it", async () => {
+  const doc = draftContext();
+  doc.modelContext.registerTool({ name: "llms_txt" });
+  let mod;
+  const said = await warnings(async () => { mod = await loadModule(built(), doc); });
+  assert.equal(said.length, 1);
+  assert.match(said[0], /webmcp: llms_txt was not registered: llms_txt is registered/);
+  assert.deepEqual(doc.names(), ["audit", "llms_txt"]);
+  mod.unregister();
+  assert.deepEqual(doc.names(), ["llms_txt"], "the other script's llms_txt stays");
+});
+
+test("a browser with unregisterTool and no signal support (an earlier build) gets the tools removed by name", async () => {
+  const tools = new Set();
+  const modelContext = {
+    registerTool: async (tool) => { tools.add(tool.name); },
+    unregisterTool: (name) => { if (!tools.delete(name)) throw new DOMException(`${name} unknown`, "NotFoundError"); },
+  };
+  const mod = await loadModule(built(), { modelContext });
+  await tick();
+  assert.deepEqual([...tools].sort(), ["audit", "llms_txt"]);
+  mod.unregister();
+  assert.deepEqual([...tools], []);
+  mod.unregister();
+  const drop = mod.register(modelContext);
+  await tick();
+  assert.deepEqual([...tools].sort(), ["audit", "llms_txt"]);
+  mod.unregister();
+  assert.deepEqual([...tools].sort(), ["audit", "llms_txt"], "a spent unregister never removes a later registration by name");
+  drop();
+  assert.deepEqual([...tools], []);
+});
+
+test("with no WebMCP API, and in the unbuilt script, register and unregister do nothing and throw nothing", async () => {
+  for (const doc of [undefined, {}, { modelContext: undefined }, { modelContext: {} }, { modelContext: { registerTool: "no" } }]) {
+    const mod = await loadModule(built(), doc);
+    mod.unregister();
+    mod.unregister();
+    const drop = mod.register(doc?.modelContext);
+    assert.equal(typeof drop, "function");
+    drop();
+  }
+  const doc = draftContext();
+  const mod = await loadModule(PAGE_JS, doc);
+  mod.register(doc.modelContext)();
+  mod.unregister();
+  assert.deepEqual(doc.names(), []);
+});
+
+// Copilot on garagedoorscience#1031: on a by-name build, a name this script was refused (another script holds it) must
+// never be removed, and a registration still settling when unregister() runs is removed only if it then succeeds.
+function byNameContext() {
+  const tools = new Map();
+  const pending = [];
+  const modelContext = {
+    registerTool(tool) {
+      if (tools.has(tool.name)) return Promise.reject(new DOMException(`${tool.name} is registered`, "InvalidStateError"));
+      if (modelContext.slow) {
+        let settle;
+        const p = new Promise((resolve, reject) => { settle = { resolve, reject }; });
+        pending.push({ name: tool.name, ...settle, add: () => tools.set(tool.name, "site") });
+        return p;
+      }
+      tools.set(tool.name, "site");
+      return Promise.resolve();
+    },
+    unregisterTool(name) {
+      if (!tools.delete(name)) throw new DOMException(`${name} unknown`, "NotFoundError");
+    },
+  };
+  return { modelContext, tools, pending };
+}
+
+test("a by-name build: a name refused because another script holds it is never removed by unregister", async () => {
+  const ctx = byNameContext();
+  ctx.tools.set("llms_txt", "other script");
+  let mod;
+  const said = await warnings(async () => { mod = await loadModule(built(), { modelContext: ctx.modelContext }); });
+  assert.equal(said.length, 1);
+  mod.unregister();
+  assert.deepEqual([...ctx.tools], [["llms_txt", "other script"]]);
+  const drop = mod.register(ctx.modelContext);
+  await tick();
+  drop();
+  assert.deepEqual([...ctx.tools], [["llms_txt", "other script"]]);
+});
+
+test("a by-name build: unregister before a registration settles removes it if it succeeds, and nothing if it fails", async () => {
+  const ctx = byNameContext();
+  const mod = await loadModule(built(), { modelContext: ctx.modelContext });
+  await tick();
+  mod.unregister();
+  ctx.modelContext.slow = true;
+  const drop = mod.register(ctx.modelContext);
+  assert.equal(ctx.pending.length, 2);
+  drop();
+  const [llms, audit] = ctx.pending;
+  llms.add();
+  llms.resolve();
+  ctx.tools.set("audit", "other script");
+  audit.reject(new DOMException("audit is registered", "InvalidStateError"));
+  await warnings(tick);
+  assert.deepEqual([...ctx.tools], [["audit", "other script"]], "ours went once it settled; the other script's stayed");
 });

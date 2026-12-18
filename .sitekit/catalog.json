@@ -352,8 +352,8 @@
     },
     {
       "name": "dues-admin",
-      "version": "0.2.0",
-      "about": "A club's officers-only dues page, read from the club's Foo dues ledger or, with source \"key\", from Key's dues (sethshoultes/doorman#148), where an officer also records a member's paid-through day. It runs behind the members gate, so only a member the gate lets in ever reaches it, and it refuses to serve (a 503) on a path the gate doesn't cover. The page and its CSV show each member's name and dues standing and nothing else: no email address, amount, card, PayPal or transaction id. Never cached, never indexed, never a twin, sitemap entry or llms line. Holds no key: only the names of the Pages secrets that hold Foo's scoped read token or the Key app's secret key.",
+      "version": "0.4.0",
+      "about": "A club's officers-only dues page, read from the club's Foo dues ledger or, with source \"key\", from Key's dues (sethshoultes/doorman#148), where an officer also records a member's paid-through day. It runs behind the members gate, so only a member the gate lets in ever reaches it, and it refuses to serve (a 503) on a path the gate doesn't cover. The dues lists and their CSV show each member's name and dues standing and nothing else: no email address, amount, card, PayPal or transaction id. Never cached, never indexed, never a twin, sitemap entry or llms line. With also_ledger (0.3.0, redrockmqg-site#104) the Foo page shows a second ledger's paid list too, such as a retreat's sign-ups, with its own read token, year and CSV. With waitlist_d1 (0.4.0, redrockmqg-site#128) it lists the site's waitlist last, from the waitlist plugin's own D1 table: each address and the day it joined, with a CSV, the page's one list with an email address. Holds no key: only the names of the Pages secrets that hold Foo's scoped read token or the Key app's secret key.",
       "hooks": [],
       "filters": [],
       "edge": true,
@@ -402,17 +402,44 @@
         },
         "timezone": {
           "type": "string"
+        },
+        "also_ledger": {
+          "type": "string"
+        },
+        "also_token_var": {
+          "type": "string"
+        },
+        "also_title": {
+          "type": "string"
+        },
+        "also_year": {
+          "type": "integer"
+        },
+        "also_csv": {
+          "type": "string"
+        },
+        "waitlist_d1": {
+          "type": "string"
+        },
+        "waitlist_table": {
+          "type": "string"
+        },
+        "waitlist_title": {
+          "type": "string"
+        },
+        "waitlist_csv": {
+          "type": "string"
         }
       },
       "readme": "plugins/dues-admin/README.md",
-      "hash": "9bbbe887c30b5d927b8c206269b7daf611a1aff9afa254949fcd2522e4011e29",
+      "hash": "ca82359effb8807c4be254632c0eb89173d41014a5d9b998393323a473e57dd4",
       "used_by": {
         "key": {
-          "version": "0.2.0",
+          "version": "0.4.0",
           "current": true
         },
         "redrockmqg": {
-          "version": "0.2.0",
+          "version": "0.4.0",
           "current": true
         }
       }
@@ -1730,12 +1757,16 @@
         "ai-with-me": {
           "version": "0.3.0",
           "current": true
+        },
+        "redrockmqg": {
+          "version": "0.3.0",
+          "current": true
         }
       }
     },
     {
       "name": "webmcp",
-      "version": "0.3.1",
+      "version": "0.4.1",
       "about": "A site's real tools, registered with the browser's WebMCP API (document.modelContext.registerTool) so an agent in the browser can call them. Each tool posts its input as JSON to the endpoint its form already uses and returns the answer as text content. Only where the browser has the API: no polyfill, nothing new server-side. The tools come from a webmcp block in the site's agent config (the file discovery.py reads); a build step after the site's build writes the one script with the tools inlined and adds it to the pages the block names. Every tool carries annotations (readOnlyHint for a reader, consequentialHint for one that writes or sends), and the site's Chrome origin-trial token from the same block goes in a meta tag, so ordinary Chrome 149+ lists the tools. A tool with no endpoint, name, description, object inputSchema or honest annotations, or an endpoint that does not answer, stops the build; a missing token is a warning.",
       "hooks": [],
       "filters": [],
@@ -1747,38 +1778,38 @@
         }
       },
       "readme": "plugins/webmcp/README.md",
-      "hash": "4b35b52ac8e6192403b9f687da7b8c80bd0fde7e3b26803cdd99a88804c91480",
+      "hash": "cd09b5943827af6f6a2faea386902383de44314eab948fd3b4173001965500d4",
       "used_by": {
         "ai-with-me": {
-          "version": "0.3.1",
+          "version": "0.4.1",
           "current": true
         },
         "foo": {
-          "version": "0.3.1",
+          "version": "0.4.1",
           "current": true
         },
         "key": {
-          "version": "0.3.1",
+          "version": "0.4.1",
           "current": true
         },
         "mywebsitememory": {
-          "version": "0.3.1",
+          "version": "0.4.1",
           "current": true
         },
         "sethshoultes-com": {
-          "version": "0.3.1",
+          "version": "0.4.1",
           "current": true
         },
         "stampwithshelly": {
-          "version": "0.3.1",
+          "version": "0.4.1",
           "current": true
         },
         "superintelligentfamily": {
-          "version": "0.3.1",
+          "version": "0.4.1",
           "current": true
         },
         "superintelligenthacker": {
-          "version": "0.3.1",
+          "version": "0.4.1",
           "current": true
         }
       }
@@ -2126,7 +2157,7 @@
         "preview-feedback": "0.20.5",
         "redirects": "0.1.0",
         "waitlist": "0.3.0",
-        "webmcp": "0.3.1"
+        "webmcp": "0.4.1"
       },
       "baseline": {
         "plugins": [],
@@ -2214,7 +2245,7 @@
         "series": "0.2.0",
         "theme-picker": "0.2.0",
         "time-of-day": "0.1.1",
-        "webmcp": "0.3.1"
+        "webmcp": "0.4.1"
       },
       "baseline": {
         "plugins": [],
@@ -2271,14 +2302,14 @@
         "theme-picker": "0.2.0",
         "members": "0.4.0",
         "scoreboard": "0.1.1",
-        "dues-admin": "0.2.0",
+        "dues-admin": "0.4.0",
         "hero-character": "0.4.0",
         "monthly-edition": "0.4.1",
         "time-of-day": "0.1.1",
         "adventure": "0.1.6",
         "official-embed": "0.3.0",
         "preview-feedback": "0.20.5",
-        "webmcp": "0.3.1"
+        "webmcp": "0.4.1"
       },
       "baseline": {
         "plugins": [],
@@ -2316,7 +2347,7 @@
         "adventure": "0.1.6",
         "official-embed": "0.3.0",
         "preview-feedback": "0.20.5",
-        "webmcp": "0.3.1"
+        "webmcp": "0.4.1"
       },
       "baseline": {
         "plugins": [],
@@ -2348,10 +2379,11 @@
         "agent-files": "0.3.1",
         "members": "0.4.0",
         "forms": "0.3.0",
-        "dues-admin": "0.2.0",
+        "dues-admin": "0.4.0",
         "preview-feedback": "0.20.5",
         "paypal-button": "0.4.1",
-        "official-embed": "0.3.0"
+        "official-embed": "0.3.0",
+        "waitlist": "0.3.0"
       },
       "baseline": {
         "plugins": [],
@@ -2383,7 +2415,7 @@
         "agent-files": "0.3.1",
         "hero-scenes": "0.1.1",
         "sitemap-check": "0.1.0",
-        "webmcp": "0.3.1",
+        "webmcp": "0.4.1",
         "preview-feedback": "0.20.5"
       },
       "baseline": {
@@ -2463,7 +2495,7 @@
         "agent-files": "0.3.1",
         "members": "0.4.0",
         "preview-feedback": "0.20.5",
-        "webmcp": "0.3.1",
+        "webmcp": "0.4.1",
         "posthog": "0.1.1"
       },
       "baseline": {
@@ -2489,7 +2521,7 @@
       "plugins": {
         "agent-files": "0.3.1",
         "preview-feedback": "0.20.5",
-        "webmcp": "0.3.1"
+        "webmcp": "0.4.1"
       },
       "baseline": {
         "plugins": [],
@@ -2515,7 +2547,7 @@
         "agent-files": "0.3.1",
         "official-embed": "0.3.0",
         "preview-feedback": "0.20.5",
-        "webmcp": "0.3.1"
+        "webmcp": "0.4.1"
       },
       "baseline": {
         "plugins": [],
