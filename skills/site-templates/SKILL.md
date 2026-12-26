@@ -220,6 +220,8 @@ python3 skills/site-templates/render.py .sitekit/layout.json .sitekit/brand.json
 
 **The stylesheet:** `blocks.css` is our own small stylesheet for the `wp-block-*` classes the serializer writes. Seth ruled out vendoring WordPress's block-library code. The step-3 pixel diff decides whether it's close enough.
 
+**Before a `blocks.css` or renderer change ships (site-kit#806):** run `python3 scripts/fleet_page_diff.py <base> <your-branch>` from the kit, with `NODE_PATH` naming a `node_modules` that has playwright. It builds every catalog site checked out next to site-kit with both refs and lists, per site, the built files that differ and the pages that move at 1280 and 390 (`parity.mjs`). Put its output in the PR. A site whose pages move gets a designer read before the release. site-kit#795 passed its tests and still moved one site's home 21% at 1280; this shows that in the PR, not six releases later.
+
 ## Starters and the build
 
 A starter is a folder in `starters/`:

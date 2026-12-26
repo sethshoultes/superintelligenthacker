@@ -80,9 +80,9 @@ p { margin: 0 0 1em; }
 .wp-block-navigation__container { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; list-style: none; margin: 0; padding: 0; }
 @media (max-width: 781px) { header .sk-nav-desk { display: none; } }   /* a menu entry marked "phone": false */
 .wp-block-navigation a.wp-block-navigation-item__content { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 600; text-decoration: none; }
-/* The current page and a hovered item keep the text's own colour and take the accent as a thick underline: accent-coloured
+/* The current page (and the item a sub-page sits under) and a hovered item keep the text's own colour and take the accent as a thick underline: accent-coloured
    text fails contrast on a light ground when the accent is light. */
-.wp-block-navigation a.wp-block-navigation-item__content[aria-current="page"], .wp-block-navigation a.wp-block-navigation-item__content:hover {
+.wp-block-navigation a.wp-block-navigation-item__content[aria-current], .wp-block-navigation a.wp-block-navigation-item__content:hover {
   color: inherit; text-decoration: underline; text-decoration-color: var(--st-accent); text-decoration-thickness: 3px; text-underline-offset: 6px; }
 @media (min-width: 48rem) {   /* the header's menu ends where the content ends */
   header .wp-block-column:last-child { display: flex; justify-content: flex-end; }

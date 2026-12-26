@@ -21,7 +21,7 @@ the owner's approval binding.
 
 .sitekit/features.json (in the site repo; every key but site_only, post_images and memory_lines is required):
   { "site": "smores", "soul": "SOUL.md", "style_guide": "canon/STYLEGUIDE.md", "plugins_dir": "plugins",
-    "functions_dirs": ["functions"], "page_types_file": "data/types.json" | null, "post_images": true | false,
+    "functions_dirs": ["functions"] (or [] for a site with no plugins and no Functions), "page_types_file": "data/types.json" | null, "post_images": true | false,
     "memory_lines": true | false, "hero_every_page": "dist" (optional: the built folder; every page there opens with a hero, site-kit#519; where CI does not build, a deploy step runs `site_check.py --served dist` after the build),
     "cast_bylines": "dist", "cast_site": "key" (optional, site-kit#521: every built page's author is a cast author for the site,
     and no cast name sits in a testimonial; the cast itself, .sitekit/cast.json from the kit's catalog/cast.json, is checked
@@ -135,8 +135,9 @@ def _features(root):
     for k in ("site", "soul", "style_guide", "plugins_dir"):
         if k in f and not (isinstance(f[k], str) and f[k]):
             bad.append(f'.sitekit/features.json "{k}" must be text')
-    if "functions_dirs" in f and not (isinstance(f["functions_dirs"], list) and f["functions_dirs"] and all(isinstance(x, str) and x for x in f["functions_dirs"])):
-        bad.append('.sitekit/features.json "functions_dirs" must be a non-empty list of directories')
+    # An empty list is allowed here and judged in check(): only a site with no plugins may name no functions folder (eventpresser#831).
+    if "functions_dirs" in f and not (isinstance(f["functions_dirs"], list) and all(isinstance(x, str) and x for x in f["functions_dirs"])):
+        bad.append('.sitekit/features.json "functions_dirs" must be a list of directories')
     if "post_images" in f and not isinstance(f["post_images"], bool):
         bad.append('.sitekit/features.json "post_images" must be true or false (false turns featured images off for this site)')
     if "family" in f and not isinstance(f["family"], bool):
@@ -1018,7 +1019,12 @@ def check(root, catalog, site=None):
     problems += _required_first(root, verified)
     problems += _required_built(root, verified)
 
-    # functions: scanned always from functions/, and from any other declared directory
+    # functions: scanned always from functions/, and from any other declared directory. "functions_dirs": [] is for a static site
+    # with no Pages Functions (eventpresser#831): only when the catalog registers no plugin for it and it carries none, since every
+    # plugin's edge code runs from functions/. functions/ is still scanned either way, so naming none never hides a function.
+    if not f["functions_dirs"] and (registered or carried_dirs):
+        problems.append('.sitekit/features.json "functions_dirs" is empty, but this site has plugins ('
+                        + ", ".join(sorted(set(registered) | carried_dirs)) + '): name its functions folder, where their edge code runs')
     fdirs = {root / "functions"} | {root / d for d in f["functions_dirs"]}
     for d in f["functions_dirs"]:
         if not (root / d).is_dir():

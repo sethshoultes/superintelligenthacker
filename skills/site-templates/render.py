@@ -357,7 +357,7 @@ def look(brand_rec, bands_used=(), uses=()):
                 "@media (max-width:479px){header .wp-block-navigation__container,header .wp-block-column:has(>[data-variant-picker])"
                 "{gap:.5rem 10px}}"
                 "body>header .wp-block-navigation a.wp-block-navigation-item__content:hover,"
-                "body>header .wp-block-navigation a.wp-block-navigation-item__content[aria-current=\"page\"]"
+                "body>header .wp-block-navigation a.wp-block-navigation-item__content[aria-current]"
                 "{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}"
                 f"header .variant-picker ul{{border:3px solid var(--st-ink);border-radius:10px;box-shadow:6px 6px 0 {shadow}}}"
                 # members' profile menu (site-kit#601, designer): its summary a pill like the menu's, its panel boxed like
@@ -454,12 +454,12 @@ def look(brand_rec, bands_used=(), uses=()):
         rules.append("header .wp-block-navigation__container{justify-content:flex-start}"
                      "@media (min-width:48rem){header .wp-block-column:last-child{justify-content:flex-start}}")
     if header.get("nav_current") == "bar":
-        rules.append(".wp-block-navigation a.wp-block-navigation-item__content[aria-current=\"page\"]{text-decoration:none;box-shadow:inset 0 -4px 0 var(--st-accent)}")
+        rules.append(".wp-block-navigation a.wp-block-navigation-item__content[aria-current]{text-decoration:none;box-shadow:inset 0 -4px 0 var(--st-accent)}")
     if header.get("nav_style") == "muted":
         rules.append("header .wp-block-navigation a.wp-block-navigation-item__content,main .wp-block-navigation a.wp-block-navigation-item__content"
                      "{color:var(--wp--preset--color--muted,var(--st-muted));font-weight:400}"
-                     "header .wp-block-navigation a.wp-block-navigation-item__content[aria-current=\"page\"],"
-                     "main .wp-block-navigation a.wp-block-navigation-item__content[aria-current=\"page\"]{color:inherit}")   # the text's own colour (a band's too), the accent its mark (site-kit#370)
+                     "header .wp-block-navigation a.wp-block-navigation-item__content[aria-current],"
+                     "main .wp-block-navigation a.wp-block-navigation-item__content[aria-current]{color:inherit}")   # the text's own colour (a band's too), the accent its mark (site-kit#370)
     if header.get("nav_phone") == "spread":   # site-kit#533: on a phone the menu's items share the row, wrapping to more rows
         # header and a hero's menu alike (a hero menu moves the nav into main, as nav_style's twin rules know; mi-dev-3)
         rules.append("@media (max-width:479px){:is(header,main) .wp-block-navigation{width:100%}"
