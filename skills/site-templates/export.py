@@ -44,15 +44,22 @@ PHP_UNSAFE = ("<?", "?>", "*/")   # nothing written into a .php file or a header
 # the link to the page being shown, as the static page does: aria-current, which blocks.css also underlines (the
 # designer on #135: the "you are here" cue is for screen readers too).
 FUNCTIONS_PHP = """<?php
-// site-kit site-templates: mark the menu link to the page being shown, as the static site does.
+// site-kit site-templates: mark the menu link to the page being shown, and the one a sub-page sits under, as the static site does.
 add_filter( 'render_block_core/navigation-link', function ( $html, $block ) {
 	$url  = isset( $block['attrs']['url'] ) ? $block['attrs']['url'] : '';
 	$here = trailingslashit( (string) wp_parse_url( isset( $_SERVER['REQUEST_URI'] ) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH ) );
 	if ( '' !== $url && $url === $here ) {
 		$html = preg_replace( '/<a /', '<a aria-current="page" ', $html, 1 );
+	} elseif ( '/' !== $url && '/' === substr( $url, 0, 1 ) && '/' === substr( $url, -1 ) && 0 === strpos( $here, $url ) ) {
+		// a page under this link's path, as the static page marks it
+		$html = preg_replace( '/<a /', '<a aria-current="true" ', $html, 1 );
 	}
 	return $html;
 }, 10, 2 );
+// A menu that also links the page itself keeps that one mark, not the section's too.
+add_filter( 'render_block_core/navigation', function ( $html ) {
+	return false === strpos( $html, 'aria-current="page"' ) ? $html : str_replace( ' aria-current="true"', '', $html );
+} );
 """
 NOT_FOUND = ('<!-- wp:group {"tagName":"section"} --><section class="wp-block-group"><!-- wp:heading {"level":1} -->'
              '<h1 class="wp-block-heading">Page not found</h1><!-- /wp:heading --><!-- wp:paragraph --><p>There\'s no page at '

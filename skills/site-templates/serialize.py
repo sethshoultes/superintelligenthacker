@@ -251,6 +251,21 @@ def _footer_family(site):
     return f'<nav class="sk-footer-family" aria-label="The Super Intelligent family"><p>Family:</p><ul>{items}</ul></nav>'
 
 
+def _current(href, current, hrefs=()):
+    """A menu link's aria-current: "page" on the page it links to; "true" on a page under it (/membership/ on
+    /membership/waitlist/), so a reader keeps their place in the nav on a sub-page (site-kit#819), unless the menu
+    (`hrefs`) also links the page itself, which then carries the one mark. The home link / is current on the home page
+    alone. export.py's FUNCTIONS_PHP marks a WordPress theme's menu the same way."""
+    if not current or not href:
+        return ""
+    if href == current:
+        return ' aria-current="page"'
+    if (href != "/" and href.startswith("/") and href.endswith("/") and current.startswith(href)
+            and current not in hrefs):
+        return ' aria-current="true"'
+    return ""
+
+
 def _dynamic(part, site, current, attrs=None):
     """What WordPress's server renders for a dynamic part, from the same site data (the accepted, named difference)."""
     banner = site.get("header")   # a brand header image (site-kit#243) stands where the logo and the name would
@@ -294,11 +309,12 @@ def _dynamic(part, site, current, attrs=None):
                         + (' sk-nav-desk' if href in site.get("menu_desk", ()) else "")
                         + '"><a class="wp-block-navigation-item__content" '
                         + ('aria-disabled="true"' if layout.PLACEHOLDER.fullmatch(href) else f'href="{escape(href)}"')   # a starter's address still to fill (site-kit#349)
-                        + (' aria-current="page"' if href == current else "") + f">{escape(label)}</a></li>" for label, href in site["menu"])
+                        + _current(href, current, [h for _, h in site["menu"]]) + f">{escape(label)}</a></li>" for label, href in site["menu"])
         label = attrs.get("ariaLabel") or site["name"]
         return f'<nav class="wp-block-navigation" aria-label="{escape(label)}"><ul class="wp-block-navigation__container">{items}</ul></nav>'
+    shown = [path for path, _, menu in site["pages"] if menu != "none" and not (header and menu == "footer")]
     items = "".join(f'<li class="wp-block-navigation-item"><a class="wp-block-navigation-item__content" href="{escape(path)}"'
-                    + (' aria-current="page"' if path == current else "") + f">{escape(title)}</a></li>"
+                    + _current(path, current, shown) + f">{escape(title)}</a></li>"
                     for path, title, menu in site["pages"] if menu != "none" and not (header and menu == "footer"))
     label = attrs.get("ariaLabel") or site["name"]
     return f'<nav class="wp-block-navigation" aria-label="{escape(label)}"><ul class="wp-block-navigation__container">{items}</ul></nav>'
