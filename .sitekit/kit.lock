@@ -1,6 +1,6 @@
 {
-  "ref": "v0.96.280",
-  "commit": "7c2c6cf36c27c43b0125c4f80dad55c88bdd2c66",
+  "ref": "v0.96.281",
+  "commit": "215376819e2e76cac0f62c63c19a4afd53445053",
   "check": "central",
   "files": {
     ".sitekit/AGENTS.md": "addb49f37cff9af1393e286875bdc2492c1f49e124d276fade1346d7dcfc5d3a",
