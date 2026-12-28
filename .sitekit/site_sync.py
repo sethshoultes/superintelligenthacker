@@ -31,13 +31,15 @@ runner. Sync then vendors everything but `.github/workflows/`, deletes any workf
 is the one exception: a central site that opts in keeps `site-memory.yml`, and the lock records `"memory": true`. A later
 sync keeps the lock's memory, as it keeps the check, until `--memory=no` turns it off. A Foo customer site never opts in,
 so it stays workflow-free: sync refuses `--memory=yes`, and verify fails it, for a repository the registry places in a
-product family (a `repo_pattern` entry, like Foo's `sethshoultes/foo-*`), or whose repository it cannot read from git. A later sync keeps the lock's check,
+product family (a `repo_pattern` entry, like Foo's `sethshoultes/foo-*`), or whose repository it cannot read from git. The box
+checks a copy with no .git, so it names the repository itself: `verify --kit=<folder> --repo=<owner/name>` (site-kit#839). A later sync keeps the lock's check,
 as it keeps skills, until `--check=workflow` names the other.
 
 The workflow is the one vendored file sync writes differently per site (site-kit#213): each `{{site-check paths}}` line in the
 template becomes a `paths:` list of what the check reads (`check_paths`), so a pull request that touches none of them runs
 nothing. The lock records the list, and its hash is over the written bytes, so `verify` still catches a hand edit; when
 features.json changes, the list it gives no longer matches the lock and `verify` asks for a re-sync."""
+import ast
 import hashlib
 import importlib.util
 import json
@@ -131,11 +133,26 @@ def _kit_catalog(kit):
     return module
 
 
-def vendored(check, family=False, memory=False):
+def vendored(check, family=False, memory=False, files=FILES):
     """The vendored files a site with this check carries: all of FILES, or all but the workflows for a central one (bar
     site-memory.yml when it opted in), and the
-    family files only on a family site."""
-    return {d: s for d, s in FILES.items() if (check != "central" or d not in central_drops(memory)) and (family or d not in FAMILY)}
+    family files only on a family site. `files` is the release's own FILES when it is not this one (released_files)."""
+    return {d: s for d, s in files.items() if (check != "central" or not d.startswith(".github/workflows/") or (memory and d == MEMORY))
+            and (family or d not in FAMILY)}
+
+
+def released_files(kit):
+    """The FILES of the release in this site-kit folder, read as data and never run (site-kit#841). The box checks every site with
+    the newest script, and a site is often on the release before: held to the newest list, it failed on a file its own release
+    never had. Raises ValueError when the list can't be read, so the check fails rather than looks at less."""
+    tree = ast.parse((pathlib.Path(kit) / "scripts/site_sync.py").read_bytes())
+    found = [n.value for n in tree.body if isinstance(n, ast.Assign) and [getattr(t, "id", None) for t in n.targets] == ["FILES"]]
+    files = ast.literal_eval(found[0]) if len(found) == 1 else None
+    if not isinstance(files, dict) or not files or not all(isinstance(x, str) for pair in files.items() for x in pair):
+        raise ValueError("its scripts/site_sync.py has no plain list of FILES")
+    return files
+
+
 PATHS_MARKER = "    # {{site-check paths}}\n"
 #: A path features.json may name: canonical (no leading `/` or `./`, no empty, `.` or `..` segment, as GitHub writes the
 #: paths it matches, so a filter entry can never miss by spelling) and none of the characters GitHub's path filters treat
@@ -206,6 +223,9 @@ def locked_check(root):
         return json.loads((pathlib.Path(root) / LOCK).read_text()).get("check", "workflow")
     except (OSError, ValueError, AttributeError):
         return "workflow"
+
+
+REPO_NAME = re.compile(r"[\w.-]+/[\w.-]+", re.ASCII)
 
 
 def site_repo(root):
@@ -341,12 +361,12 @@ def sync(ref, root=".", kit=None, skills=None, check=None, memory=None):
     return lock
 
 
-def kit_files(kit, check, skills, paths, family=False, memory=False):
+def kit_files(kit, check, skills, paths, family=False, memory=False, files=FILES):
     """{site path: sha256} of what a sync from this site-kit folder writes: the expected hashes taken from the kit's own bytes,
     never from the site's lock (superintelligentfoo#201: the central check runs on a site whose lock the customer can edit)."""
     kit = pathlib.Path(kit)
     out = {}
-    for dest, src in vendored(check, family, memory).items():
+    for dest, src in vendored(check, family, memory, files).items():
         data = (kit / src).read_bytes()
         out[dest] = sha(render_workflow(data, paths) if dest == WORKFLOW else data)
     for name in skills:
@@ -359,9 +379,10 @@ def kit_files(kit, check, skills, paths, family=False, memory=False):
     return out
 
 
-def verify(root=".", kit=None):
+def verify(root=".", kit=None, repo=None):
     """A list of problems; empty means the vendored files are the locked ones. With `kit` (a site-kit folder at the locked
-    commit), each file is held to the kit's own bytes instead of the lock's hashes, and the lock only names the check and skills."""
+    commit), each file is held to the kit's own bytes instead of the lock's hashes, and the lock only names the check and skills.
+    `repo` (owner/name) is the site's repository, for a caller that knows it and has a copy with no .git (site-kit#839)."""
     root = pathlib.Path(root)
     try:
         lock = json.loads((root / LOCK).read_text())
@@ -373,13 +394,15 @@ def verify(root=".", kit=None):
     skills = lock.get("skills", [])
     if not isinstance(skills, list) or not all(isinstance(n, str) and SKILL_NAME.match(n) for n in skills):
         return [f"{LOCK} has a broken skills list: run site_sync.py sync <tag> from site-kit"]
+    files = FILES
     if kit is not None:
         if lock.get("check", "workflow") not in CHECKS:
             return [f"{LOCK} has a broken check {lock.get('check')!r}: run site_sync.py sync <tag> from site-kit"]
         try:
             kept = want
-            want = kit_files(kit, lock.get("check", "workflow"), skills, check_paths(root, skills), is_family(root), lock.get("memory") is True)
-        except (OSError, ValueError) as e:
+            files = released_files(kit)
+            want = kit_files(kit, lock.get("check", "workflow"), skills, check_paths(root, skills), is_family(root), lock.get("memory") is True, files)
+        except (OSError, ValueError, SyntaxError) as e:
             return [f"the site's lock does not match site-kit at {kit}: {e}"]
         problems = [f"{LOCK} lists {d}, which site-kit at that commit does not vendor" for d in kept if d not in want]
     check = lock.get("check", "workflow")
@@ -387,12 +410,13 @@ def verify(root=".", kit=None):
         return [f"{LOCK} has a broken check {check!r}: run site_sync.py sync <tag> from site-kit"]
     family = is_family(root)
     memory = lock.get("memory") is True and check == "central"
-    why = memory_refused((root / ".sitekit/catalog.json").read_bytes(), site_repo(root)) if memory and (root / ".sitekit/catalog.json").is_file() else None
+    why = memory_refused((root / ".sitekit/catalog.json").read_bytes(), repo or site_repo(root)) if memory and (root / ".sitekit/catalog.json").is_file() else None
     if memory and not (root / ".sitekit/catalog.json").is_file():
         why = "its catalog is missing, so it can't be shown to be outside a product family"
-    problems = (problems if kit is not None else []) + [f"{LOCK} does not list {d}" for d in vendored(check, family, memory) if d not in want]
+    problems = (problems if kit is not None else []) + [f"{LOCK} does not list {d}" for d in vendored(check, family, memory, files) if d not in want]
     if check == "central":   # the box runs the check: a workflow file here would run beside it, unlocked
-        problems += [f"{d} is in a site whose check is central: remove it (site_sync.py sync does)" for d in central_drops(memory) if os.path.lexists(root / d)]
+        # memory excuses only a workflow this release vendors, so what is excused is always held to the kit's bytes too
+        problems += [f"{d} is in a site whose check is central: remove it (site_sync.py sync does)" for d in central_drops(memory and MEMORY in files) if os.path.lexists(root / d)]
         if why:
             problems.append(f"{LOCK} says memory, which this site may not have: {why}")
     if "paths" not in lock or lock["paths"] != check_paths(root, skills):
@@ -410,11 +434,11 @@ def verify(root=".", kit=None):
             if rel not in want and (f.is_symlink() or not f.is_dir()):   # bytecode too: an unchecked-hash .pyc runs unread
                 problems.append(f"{rel} is in a locked skill but not in {LOCK}: re-run site_sync.py sync, never add files by hand")
     sitekit = root / ".sitekit"
-    allowed = {pathlib.PurePosixPath(d).name for d in vendored(check, family, memory) if d.startswith(".sitekit/")} | ALLOWED_IN_SITEKIT
+    allowed = {pathlib.PurePosixPath(d).name for d in vendored(check, family, memory, files) if d.startswith(".sitekit/")} | ALLOWED_IN_SITEKIT
     if sitekit.is_dir():
         problems += [f".sitekit/{e.name} is not a locked file: only {', '.join(sorted(allowed))} may be there" for e in sorted(sitekit.iterdir()) if e.name not in allowed]
     for dest, digest in want.items():
-        if dest not in vendored(check, family, memory) and not in_skill(dest, skills):
+        if dest not in vendored(check, family, memory, files) and not in_skill(dest, skills):
             problems.append(f"{LOCK} lists {dest}, which is not a file the sync vendors")
             continue
         if (root / dest).is_symlink():
@@ -443,14 +467,19 @@ def main(argv):
         print(f"vendored site-kit {lock['ref']} ({lock['commit'][:10]}): {len(lock['files'])} files, skills: {', '.join(lock['skills']) or 'none'}, check: {lock['check']}"
               + (", memory: yes" if lock.get("memory") else ""))
         return 0
-    if argv[1:2] == ["verify"] and (len(argv) == 2 or (len(argv) == 3 and argv[2].startswith("--kit=") and argv[2] != "--kit=")):
-        problems = verify(kit=argv[2].removeprefix("--kit=") if len(argv) == 3 else None)
+    # --repo only beside --kit: the box's central check knows the repository and has no .git (site-kit#839). A site's own CI
+    # runs a plain verify, which still reads it from git, so a workflow never names itself.
+    given = dict(o[2:].split("=", 1) for o in argv[2:] if re.match(r"--(kit|repo)=.", o))
+    if argv[1:2] == ["verify"] and len(given) == len(argv) - 2 and ("repo" not in given or "kit" in given):
+        if "repo" in given and not REPO_NAME.fullmatch(given["repo"]):
+            raise SystemExit(f"not a repository: {given['repo']!r} (owner/name)")
+        problems = verify(**given)
         for p in problems:
             print("FAIL", p)
         if not problems:
             print("site_sync: the vendored check is the locked release")
         return 1 if problems else 0
-    print("usage: site_sync.py sync <tag-or-commit> [--skills=a,b] [--check=workflow|central] [--memory=yes|no]   |   site_sync.py verify [--kit=<site-kit folder>]", file=sys.stderr)
+    print("usage: site_sync.py sync <tag-or-commit> [--skills=a,b] [--check=workflow|central] [--memory=yes|no]   |   site_sync.py verify [--kit=<site-kit folder> [--repo=<owner/name>]]", file=sys.stderr)
     return 2
 
 
