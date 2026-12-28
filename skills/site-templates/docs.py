@@ -27,14 +27,21 @@ equal to the title is dropped. A link to a sibling, x.md or x.md#frag, goes to /
 text when x is skipped, and stops the build otherwise. A simple pipe table (header, --- row, body rows) is an escaped table,
 and a ``` fence an escaped code block (no marks inside), inside the list item it is indented under, the list going on after
 it; an unclosed fence stops the build. A config with no "format" builds byte for byte as before.
+Each ## and ### has an id made as GitHub makes it (site-kit#833), and a link, from any page of the site, to a section a
+docs page doesn't have stops the build, which names the page and the link.
 A KB may also carry ontology.json (site-kit#757, ontology.py): it makes its own page, is served at /ontology.json, and
 every code_ref in it must be in the lock's code_refs, checked by docs_sync at sync.
 """
+import collections
 import datetime
 import hashlib
+import html
+import html.parser
 import json
 import pathlib
 import re
+import unicodedata
+import urllib.parse
 
 import layout
 import ontology
@@ -59,7 +66,8 @@ HERO_FIELDS = ("hero_image", "hero_alt", "hero_caption")   # optional (site-kit#
 KB_FIELDS = ("title", "summary", "page_level", "topics", "sources", "reviewed", "status")   # site-kit#746
 KB_OPTIONAL = ("covers", "screens")
 KB_CONFIG = {"source", "title", "shelves", "format", "shelf_by_topic", "default_shelf"}   # and "skip", optional
-SIBLING = re.compile(r"([a-z0-9][a-z0-9-]{0,63})\.md(#[A-Za-z0-9_-]+)?\Z")
+SIBLING = re.compile(r"([a-z0-9][a-z0-9-]{0,63})\.md(#[\w%-]+)?\Z")
+HEADING = re.compile(r"<(h[23])>(.*?)</\1>")   # as render writes them: escaped text, so no other heading can match
 FENCE = re.compile(r"( {0,3})```[A-Za-z0-9_+-]*\Z")
 TABLE_RULE = re.compile(r"\|(?: *:?-+:? *\|)+\Z")
 FIGURE = re.compile(r'!\[([^\]]*)\]\((/docs-img/[a-z0-9][a-z0-9-]{0,63}\.webp)(?: "([^"]*)")?\)')
@@ -181,7 +189,7 @@ def no_links(root):
             raise layout.LayoutError(f"{p.relative_to(root)} is a symlink: the docs live only in the site's own {DIR}/")
 
 
-def load(root):
+def load(root, origin=""):
     """{"config", "features", "docs"}, or None for a site with no .sitekit/docs.json. Every refusal, before anything is
     written: a config, lock or registry that is wrong, a file that differs from the lock, a doc whose shelf is not in the
     config or whose covers is not in the registry, and any Markdown that render() refuses."""
@@ -287,6 +295,7 @@ def load(root):
         onto = {"data": onto, "raw": raw}
     if not docs:
         raise layout.LayoutError(f"{DIR} has no docs")
+    anchor(docs, origin)
     return {"config": cfg, "features": reg, "docs": docs, "ontology": onto}
 
 
@@ -430,6 +439,97 @@ def render(name, body, kb=None):
     return "".join(x if isinstance(x, str) else f"<{x[0]}>" + "".join(f"<li>{i}</li>" for i in x[1]) + f"</{x[0]}>" for x in out)
 
 
+def section_id(text):
+    """A heading's id as GitHub makes it from the heading's words: lower case, each space a hyphen, and only letters,
+    marks, numbers, _ and - kept. "section" for a heading with none of those (GitHub gives it no id)."""
+    kept = (c for c in text.strip().lower() if c in " -" or unicodedata.category(c)[0] in "LMN" or unicodedata.category(c) == "Pc")
+    return "".join(kept).replace(" ", "-") or "section"
+
+
+def free_id(base, taken):
+    """`base`, or base-1, base-2... when it is taken, as GitHub numbers a heading said twice; the result is then taken."""
+    got, n = base, 0
+    while got in taken:
+        n += 1
+        got = f"{base}-{n}"
+    taken.add(got)
+    return got
+
+
+def aim(link, page, origin):
+    """The page and the section a link on `page` goes to: its own site's address and any query dropped, the path ending
+    in a slash. The page is None for a link to another site."""
+    path, _, section = link.partition("#")
+    path = path.partition("?")[0]
+    if origin and (path == origin or path.startswith(origin + "/")):
+        path = path[len(origin):] or "/"
+    if re.match(r"(?i)[a-z][a-z0-9+.-]*:|//", path):
+        return None, section
+    return page if not path else path if path.endswith("/") else f"{path}/", section
+
+
+def anchor(docs, origin=""):
+    """Each ## and ### of each doc gets its id (site-kit#833), so a link to a section lands on it. A heading whose words
+    give an id the page has already (its main, its hero) takes the next free number, and the docs' links to it follow."""
+    moved = {}
+    for d in docs:
+        github, page = set(), {"main", f"doc-{d['slug']}"}
+
+        def tag(m):
+            base = section_id(html.unescape(re.sub(r"<[^>]+>", "", m.group(2))))
+            said, got = free_id(base, github), free_id(base, page)
+            if said != got:
+                moved[(url(d), said)] = got
+            return f'<{m.group(1)} id="{got}">{m.group(2)}</{m.group(1)}>'
+        if 'class="wp-block-heading"' not in d["html"]:   # the ontology's page names its own
+            d["html"] = HEADING.sub(tag, d["html"])
+    for d in docs if moved else []:
+        d["html"] = re.sub(r'<a href="([^"#]*)#([^"]+)">', lambda m: '<a href="{}#{}">'.format(
+            m.group(1), moved.get(aim(f"{m.group(1)}#{m.group(2)}", url(d), origin), m.group(2))), d["html"])
+
+
+class Page(html.parser.HTMLParser):
+    """A finished page's ids, its links, and which of those links are in a doc's own article."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.ids, self.links, self.depth = collections.Counter(), [], 0
+        self.feed(text)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if a.get("id"):
+            self.ids[a["id"]] += 1
+        if tag == "article":
+            self.depth += 1 if self.depth or "doc" in (a.get("class") or "").split() else 0
+        if tag == "a" and a.get("href"):
+            self.links.append((a["href"], bool(self.depth)))
+
+    def handle_endtag(self, tag):
+        if tag == "article" and self.depth:
+            self.depth -= 1
+
+
+def section_problems(lib, pages, origin):
+    """What is wrong with the sections of the finished `pages` ({path: html}), as sentences (site-kit#833): a link, from a
+    doc or from any other page, to a section a help page doesn't have, and a doc's heading id that something else on its
+    page uses too. "#" and "#top" are the page's top in every browser."""
+    if not lib:
+        return []
+    help_pages = {path: Page(pages[path]) for path in [INDEX, *(url(d) for d in lib["docs"])] if path in pages}
+    found = []
+    for d in lib["docs"]:
+        for got in re.findall(r'<h[23] id="([^"]+)">', d["html"]):
+            if url(d) in help_pages and help_pages[url(d)].ids[html.unescape(got)] > 1:
+                found.append(f"{url(d)}: the heading id {got} is used twice on the page; reword the heading")
+    for path, text in pages.items():
+        for link, in_doc in (help_pages.get(path) or Page(text)).links:
+            target, section = aim(link, path if in_doc else None, origin)
+            if target in help_pages and section and section != "top" and urllib.parse.unquote(section) not in help_pages[target].ids:
+                found.append(f"{path}: the link {link} names a section that is not on {target}")
+    return found
+
+
 def described(hint):
     """The page's description: the hint, or, for a kb summary over the 170 characters a page description holds, the hint
     cut at the last space that leaves room for an ellipsis. The page itself still shows the whole hint."""
@@ -536,7 +636,8 @@ KB_STYLE = ('/* A KB source\'s tables and code blocks, only in a site whose docs
             '.doc .wp-block-table { overflow-x: auto; margin: 1.5rem 0; }\n'
             '.doc table { border-collapse: collapse; width: 100%; }\n'
             '.doc th, .doc td { text-align: left; vertical-align: top; padding: .5rem .75rem; border-bottom: 1px solid var(--st-muted); }\n'
-            '.doc pre { overflow-x: auto; padding: .75rem 1rem; border: 1px solid var(--st-muted); border-radius: .25rem; }\n'
+            '.doc pre { overflow-x: auto; margin: 0 0 1em; padding: .75rem 1rem; border: 1px solid var(--st-muted); border-radius: .25rem; }\n'
+            '.doc li pre { margin: .75rem 0; }\n'
             '/* A long command wraps inside its box instead of hiding its end past the edge; copying it still gives one line. */\n'
             '.doc pre code { white-space: pre-wrap; overflow-wrap: anywhere; }\n')
 

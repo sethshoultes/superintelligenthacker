@@ -434,6 +434,9 @@ repo. Key is first (`docs/help` in sethshoultes/doorman); any product uses it by
   search form hidden until `/docs/search.js` runs (same origin, no third party, no cookies). `/docs/<slug>/` is one doc,
   with the feature it covers and its date, and `/docs/<slug>.md` is its twin. `/docs/index.json` (slug, title, shelf, hint,
   covers, updated, url, words) serves the search, the product's app and its agent.
+- **Sections (site-kit#833):** each `##` and `###` has an `id` made as GitHub makes it (`## Finding your address` is
+  `#finding-your-address`; a heading said again gets `-1`, `-2`). A link, from any page of the site, to a section a docs page
+  doesn't have stops the build, which names the page and the link.
 - **A KB source (site-kit#746):** `"format": "kb"` in the config, with `"shelf_by_topic": [{"topic", "shelf"}]` (in order:
   the first rule whose topic the page has picks its shelf), `"default_shelf"` and an optional `"skip": [slug]` (pages the
   site leaves out). Front matter is the KB's: `title`, `summary` (the hint, up to 200 characters), `page_level`, `topics`

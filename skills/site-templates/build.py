@@ -89,7 +89,7 @@ def build(record, brand_rec, origin, out, root=".", publish=False, assets=None, 
     posts = blog.load(root)   # site-kit#321: data/blog.json's published posts become pages of the record, checked with it
     months = edition_months(root if plugins_root is None else plugins_root)   # site-kit#514: a page per month with posts
     record = blog.with_pages(record, posts, months)
-    library = doclib.load(root)   # site-kit#485: a product's synced help docs become /docs/ and a page each, checked with it
+    library = doclib.load(root, origin)   # site-kit#485: a product's synced help docs become /docs/ and a page each, checked with it
     record = doclib.with_pages(record, library)
     at = layout.build_time(publish=publish) if now is None else now   # one clock for the date gate and the events' past
     calendar = events.load(root, at)   # site-kit#532: data/events.json's events become pages of the record, checked with it
@@ -145,6 +145,9 @@ def build(record, brand_rec, origin, out, root=".", publish=False, assets=None, 
     # Looks after page plugins: a look swaps an image a page plugin places (hero-character's variant_slot, key-site#24).
     docs, look_files = with_looks(brand_rec, docs, root if plugins_root is None else plugins_root, pictures)
     slot_files.update(look_files)
+    found = doclib.section_problems(library, docs, origin)   # site-kit#833: on the finished pages, plugins' own ids included
+    if found:
+        raise layout.LayoutError("the help pages' sections are wrong, so nothing was built:\n  " + "\n  ".join(found))
     try:
         edge_files = edge.files(root, functions) if functions is not None else {}
         found = edge.refusals(edge_files, functions) if functions is not None else []
