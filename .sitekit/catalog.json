@@ -133,8 +133,8 @@
     },
     {
       "name": "agent-checkout",
-      "version": "0.2.0",
-      "about": "An MCP checkout for a site's configured Stripe prices: test mode everywhere, and live mode only on the one Cloudflare Pages branch alias its config names. The checkout tool creates a Stripe Checkout Session and returns its approval URL; it never charges. Its D1 ledger caps each MCP client by UTC day, a verified Stripe webhook records paid sessions, and the receipt tool returns Stripe's own receipt URL with the site's refund path. Key plans hand off to Key and never create a Stripe session or local record.",
+      "version": "0.3.0",
+      "about": "An MCP checkout for a site's configured Stripe prices: test mode everywhere, and live mode only on the one Cloudflare Pages branch alias its config names. The checkout tool creates a Stripe Checkout Session and returns its approval URL; it never charges. Its D1 ledger caps each MCP client by UTC day, a verified Stripe webhook records paid sessions, and the receipt tool returns Stripe's own receipt URL with the site's refund path. An item may name a pack: the unlock tool hands it over once Stripe's own record of the paid session matches that item. Key plans hand off to Key and never create a Stripe session or local record.",
       "hooks": [],
       "filters": [],
       "edge": true,
@@ -205,7 +205,7 @@
         }
       },
       "readme": "plugins/agent-checkout/README.md",
-      "hash": "e7fa724f1b292bfb6fb4fab8ff8515955104197ffc820bcb4cb848e1cbb3ed80",
+      "hash": "04c57cff14664f00296e5870714a7f5a36f47eaea2aba2b22c4ff541132ada68",
       "used_by": {}
     },
     {
@@ -1954,6 +1954,16 @@
         "foo"
       ],
       "readme": "services/short-links/README.md"
+    }
+  ],
+  "wordpress": [
+    {
+      "name": "ai-first-site",
+      "about": "The public-site standard for a WordPress site, from one settings screen: share tags, JSON-LD, llms.txt with a markdown twin of every page, the agent files in /.well-known/, a Content-Signal robots.txt, the theme's AI guide at /ai.md, and two security headers that start off. On WordPress 6.9 and later an AI app can also list and switch the theme's styles and make page drafts from its patterns.",
+      "instead_of": "agent-files, content-blocks and webmcp, which run only on static Pages sites.",
+      "repo": "sethshoultes/ai-first-themes",
+      "path": "plugin/",
+      "proposal": "site-kit#829"
     }
   ],
   "starters": [
