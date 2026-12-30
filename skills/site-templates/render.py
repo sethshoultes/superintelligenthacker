@@ -411,7 +411,8 @@ def look(brand_rec, bands_used=(), uses=()):
                 "@media (min-width:782px){.hero .wp-block-column:first-child{flex:0 1 58%!important;max-width:36rem}}"
                 ".hero h1,.hero .wp-block-column>p{color:#fff;text-shadow:2px 2px 0 #000}"
                 ".hero h1{font-size:clamp(2.4rem,6vw,4.4rem);line-height:1.02}"
-                ".hero p:has(+h1){display:inline-block;margin:0 0 1rem;padding:.15em .7em;background:var(--st-accent);"
+                # the kicker, as specific as the white rule above, or it stays white on the accent (1.95:1 on Key, #519)
+                ".hero .wp-block-column>p:has(+h1){display:inline-block;margin:0 0 1rem;padding:.15em .7em;background:var(--st-accent);"
                 "color:var(--st-on-accent);border:3px solid var(--st-ink);transform:rotate(-2deg);text-shadow:none;"
                 "font-family:var(--sk-font-display,inherit);letter-spacing:.03em;text-transform:uppercase}"
                 # hero-character's bubble as Foo's: the display face, an ink border, a hard shadow and a slight tilt
@@ -420,7 +421,7 @@ def look(brand_rec, bands_used=(), uses=()):
                 # phones: the panel is a column, so hero-character's figure and bubble follow the copy (its own rule under
                 # 640px) instead of squeezing it; the kicker keeps its size and wraps to a second line instead
                 "@media (max-width:639px){.hero{flex-direction:column;align-items:stretch}"
-                ".hero p:has(+h1){max-width:100%}.hero .hc-bubble{font-size:1.2rem}}")
+                ".hero .wp-block-column>p:has(+h1){max-width:100%}.hero .hc-bubble{font-size:1.2rem}}")
             if foo:   # Foo's hero panel has rounder corners than its cards (designer on key-site#24)
                 rules.append(".hero{border-radius:14px}")
     header = brand_rec.get("header") or {}

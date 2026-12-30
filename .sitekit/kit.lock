@@ -1,10 +1,10 @@
 {
-  "ref": "v0.96.284",
-  "commit": "e1273b9e8b40ea77f7f4fb3ed6be619aea51bf63",
+  "ref": "v0.96.285",
+  "commit": "7b192b3d8beeee2776d0480f879d56a506d7a434",
   "check": "central",
   "files": {
     ".sitekit/AGENTS.md": "addb49f37cff9af1393e286875bdc2492c1f49e124d276fade1346d7dcfc5d3a",
-    ".sitekit/catalog.json": "64ad0fa5339d42d84c4ecc23661abea1b66720405f94327e65524af46f40affa",
+    ".sitekit/catalog.json": "000acd9386089752db6c24df4047c5a3b609b7108cb4fbcb17c7137ee07ba6b7",
     ".sitekit/chain.js": "6c997bba982c441f872845d8c3dcde9d51b2f232422c32493c489f341e734fb8",
     ".sitekit/memory_line.py": "d29369abc9bc6bafa2de4ec30a2b1c8b043f3f29c6d1304318d5516383c019b7",
     ".sitekit/page_diff.py": "018d60771c91a91e045b53528e7fecbdba733eb783523a14d809c21c2705d564",
@@ -46,7 +46,7 @@
     "skills/site-templates/ops.py": "0750c2e4c18d30387418f20ce09f00b7a00be961bb7e2d1d87c25ab2938d6b00",
     "skills/site-templates/page-types.json": "7ecd7558a558a3fa38432a7253d9b6ee006e5cdae3d6f3bc0784300c7904d05e",
     "skills/site-templates/parity.mjs": "248d827b50278257442e0decd398c3bf7ac61ff0899e9747cb5fbb5fe579fad4",
-    "skills/site-templates/render.py": "2d0a61ec430098c6e6a9d242ee7cff00476cca1b1b0074001b5275890787fb4c",
+    "skills/site-templates/render.py": "7bcd56d5359c8feccbaf8357f2251516010b55ffbe8d4b415638bb0a256071c4",
     "skills/site-templates/serialize.py": "02a9a0b4a1f737039bd2a4a4f045ad4f0a24ca5331941badf349cef337acd863",
     "skills/site-templates/starters/club/layout.json": "a9ac47ac61ee270a2b190c2bf4f3797e8469c96d1260dca78a50aa409ac6e444",
     "skills/site-templates/starters/club/sample-assets/images/about.png": "6f22086ee2437cd834802b4ff67f7bcb29740ca567d2f469e498854d63472548",
