@@ -133,7 +133,7 @@
     },
     {
       "name": "agent-checkout",
-      "version": "0.7.0",
+      "version": "0.7.7",
       "about": "An MCP checkout for a site's configured Stripe prices: test mode everywhere, and live mode only on the one Cloudflare Pages branch alias its config names. The checkout tool creates a Stripe Checkout Session and returns its approval URL; it never charges. Its D1 ledger caps each MCP client by UTC day, a verified Stripe webhook records paid sessions, and the receipt tool returns Stripe's own receipt URL with the site's refund path. An item may name a pack: the unlock tool hands it over once Stripe's own record of the paid session matches that item. Key plans hand off to Key and never create a Stripe session or local record.",
       "hooks": [],
       "filters": [],
@@ -225,7 +225,7 @@
         }
       },
       "readme": "plugins/agent-checkout/README.md",
-      "hash": "bfbbf1ebcd256bac01cf3a62f2bde7a5e7ed1cb8ebdfc438187833cca824238e",
+      "hash": "57b94689d5a55ae7eb931cbc8e3c04d768e618b5a6f95ba5640d9f708a944bd4",
       "used_by": {}
     },
     {

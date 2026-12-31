@@ -23,6 +23,8 @@ the owner's approval binding.
   { "site": "smores", "soul": "SOUL.md", "style_guide": "canon/STYLEGUIDE.md", "plugins_dir": "plugins",
     "functions_dirs": ["functions"] (or [] for a site with no plugins and no Functions), "page_types_file": "data/types.json" | null, "post_images": true | false,
     "memory_lines": true | false, "hero_every_page": "dist" (optional: the built folder; every page there opens with a hero, site-kit#519; where CI does not build, a deploy step runs `site_check.py --served dist` after the build),
+    "hero_comic_pages": ["adventure/index.html"] (optional, site-kit#519: the built pages that open with a title and a comic
+    panel instead of a section.hero; the panel must come before any body text),
     "cast_bylines": "dist", "cast_site": "key" (optional, site-kit#521: every built page's author is a cast author for the site,
     and no cast name sits in a testimonial; the cast itself, .sitekit/cast.json from the kit's catalog/cast.json, is checked
     whenever a family site has it; where CI does not build, a deploy step runs `site_check.py --served dist` after the build),
@@ -147,6 +149,11 @@ def _features(root):
     if "hero_every_page" in f and not (isinstance(f["hero_every_page"], str) and f["hero_every_page"] and not f["hero_every_page"].startswith(("/", ".."))
                                        and ".." not in pathlib.PurePosixPath(f["hero_every_page"]).parts):
         bad.append('.sitekit/features.json "hero_every_page" must be the built folder, relative to the site, like "dist" (site-kit#519)')
+    if "hero_comic_pages" in f and not (f.get("hero_every_page") and isinstance(f["hero_comic_pages"], list) and f["hero_comic_pages"]
+                                        and all(isinstance(p, str) and p.endswith(".html") and not p.startswith("/")
+                                                and ".." not in pathlib.PurePosixPath(p).parts for p in f["hero_comic_pages"])):
+        bad.append('.sitekit/features.json "hero_comic_pages" must be a list of built pages, like ["adventure/index.html"], '
+                   'beside "hero_every_page" (site-kit#519)')
     if "cast_bylines" in f and not (isinstance(f["cast_bylines"], str) and f["cast_bylines"] and not f["cast_bylines"].startswith("/")
                                     and ".." not in pathlib.PurePosixPath(f["cast_bylines"]).parts):
         bad.append('.sitekit/features.json "cast_bylines" must be the built folder, relative to the site, like "dist" (site-kit#521)')
@@ -203,26 +210,36 @@ def _post_images(root, f):
                                    and isinstance(p.get("image_alt"), str) and p["image_alt"].strip())]
 
 
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}   # tags without an end
+
+
 class _HeroScan(html.parser.HTMLParser):
-    """What hero_every_page reads of one built page: main's first element, the hero's first img, its figcaption's text, and a
-    robots noindex meta."""
+    """What hero_every_page reads of one built page: main's first element, the hero's first img, its figcaption's text, a
+    robots noindex meta, and main's first img with whether body text (anything but a heading) comes before it."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.depth, self.main_at, self.first, self.hero_at, self.img, self.cap, self.in_cap, self.noindex = 0, None, None, None, None, None, False, False
         self.in_hero = False
+        self.art, self.text_first, self.quiet = None, False, None   # quiet: the depth of an open heading, script or style
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag == "meta" and (a.get("name") or "").lower() == "robots" and "noindex" in (a.get("content") or "").lower():
             self.noindex = True
-        if tag in ("img", "meta", "link", "br", "hr", "input", "source"):   # void: no depth change
+        if tag in VOID:   # no depth change
             if tag == "img" and self.in_hero and self.img is None:
                 self.img = a
+            if tag == "img" and self.main_at is not None and self.art is None:
+                self.art = a
             if self.main_at is not None and self.depth == self.main_at + 1 and self.first is None:
                 self.first = (tag, a)
             return
         self.depth += 1
+        if self.quiet is not None and tag in ("p", "div", "section", "figure", "ul", "ol"):
+            self.quiet = None   # none of these stands in a heading: it was never closed
+        if self.quiet is None and tag in ("h1", "h2", "h3", "h4", "h5", "h6", "script", "style"):
+            self.quiet = self.depth
         if tag == "main" and self.main_at is None:
             self.main_at = self.depth
         elif self.main_at is not None and self.depth == self.main_at + 1 and self.first is None:
@@ -233,15 +250,21 @@ class _HeroScan(html.parser.HTMLParser):
             self.in_cap, self.cap = True, ""
 
     def handle_endtag(self, tag):
-        if tag in ("img", "meta", "link", "br", "hr", "input", "source"):
+        if tag in VOID:
             return
+        if tag == "main" and self.art is None:
+            self.art = {}   # main is closed: a picture in the footer is not its panel
         if tag == "figcaption":
             self.in_cap = False
         if self.in_hero and self.depth == self.hero_at:
             self.in_hero = False   # the hero is closed: nothing after it counts as its art
+        if self.quiet == self.depth:
+            self.quiet = None
         self.depth -= 1
 
     def handle_data(self, data):
+        if self.main_at is not None and self.art is None and self.quiet is None and data.strip():
+            self.text_first = True
         if self.in_cap:
             self.cap += data
 
@@ -249,7 +272,8 @@ class _HeroScan(html.parser.HTMLParser):
 def _heroes(root, f, served=False):
     """site-kit#519 (Seth's standing rule): with "hero_every_page" naming the built folder, every built page opens with a hero
     that explains it: main's first element is a section.hero holding an img with alt, width and height, and a caption, when it
-    has one, of at most 120 characters. 404.html and a noindex page (a thank-you or utility page) are exempt."""
+    has one, of at most 120 characters. A page named in "hero_comic_pages" may open with its title and a comic panel instead: an
+    img with alt, width and height before any body text (the comic's own captions have no limit). 404.html and a noindex page (a thank-you or utility page) are exempt."""
     built = f.get("hero_every_page")
     if not built:
         return []
@@ -263,7 +287,8 @@ def _heroes(root, f, served=False):
             return []
         return [f'hero_every_page: {built}/ is missing; build the site first, or add a step after the build in the site\'s deploy '
                 f'workflow: python3 -I .sitekit/site_check.py --served {built} (site-kit#519)']
-    out = []
+    comics = f.get("hero_comic_pages") or []
+    out = [f"hero_comic_pages: {built}/{p} is not a built page; take it off the list (site-kit#519)" for p in comics if not (folder / p).is_file()]
     for page in sorted(folder.rglob("*.html")):
         rel = page.relative_to(folder).as_posix()
         if rel == "404.html" or page.is_symlink():
@@ -274,6 +299,12 @@ def _heroes(root, f, served=False):
             continue
         tag, attrs = scan.first or (None, {})
         if not (tag == "section" and "hero" in (attrs.get("class") or "").split()):
+            if rel in comics:
+                art = scan.art or {}
+                if scan.text_first or not ((art.get("alt") or "").strip() and (art.get("width") or "").isdigit() and (art.get("height") or "").isdigit()):
+                    out.append(f"{built}/{rel}: a comic page opens with its title and a panel: an img with alt text, width and height "
+                               "before any body text (site-kit#519)")
+                continue
             out.append(f"{built}/{rel}: the page doesn't open with a hero (main's first element must be a section.hero), site-kit#519")
             continue
         img = scan.img or {}

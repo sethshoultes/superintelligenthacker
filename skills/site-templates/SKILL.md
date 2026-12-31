@@ -185,6 +185,8 @@ python3 skills/site-templates/serialize.py .sitekit/layout.json / --html   # sta
       - The check: `scripts/site_check.py`'s `hero_every_page`, opt-in in `.sitekit/features.json` with the built folder
         (`"hero_every_page": "dist"`). Each built page must open with a `section.hero` whose art has alt, width and height,
         and a caption of at most 120 characters. `404.html` and noindex pages are exempt. Foo's builder writes the same markup.
+        A page that opens with its title and a comic panel instead is named in `"hero_comic_pages": ["adventure/index.html"]`:
+        its first image needs alt, width and height and comes before any body text.
     - `"hero": "scene"`: the hero as Foo's bordered scene panel, its copy in white over the art, with `hero@1.5`'s optional `kicker` (up to 60 characters, a paragraph right before the h1) as a tilted tag. The backdrop and the character come from the plugins Foo uses: time-of-day on `#<hero id>` and hero-character (figure and speech bubble). Leave the hero's `image` unset when hero-character supplies the figure.
     - Without them, comic panels write exactly the rules they did. Static-only, like the rest of `panels`.
   - **site-kit#517, reading (Seth on Key's pages):** opt-in keys for running text. A brand without them builds as before.
